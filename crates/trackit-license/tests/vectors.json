@@ -1,0 +1,557 @@
+{
+ "public_key": "c2a606c650d6feb07ca185e6269baf452abebabf2098a99d7f751911b3daaec9",
+ "cases": [
+  {
+   "name": "v1 valid",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-E83ED4FA9F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "UPfEm13eVgWTWcsmZ0O4jT_AHOfhx1ZqXuH0XqodcDVpDmZ9LJD1d_o_bY2OqCMvYms7Bvl_sGfTfw82YUltDA"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "v1 other device",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-E83ED4FA9F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "UPfEm13eVgWTWcsmZ0O4jT_AHOfhx1ZqXuH0XqodcDVpDmZ9LJD1d_o_bY2OqCMvYms7Bvl_sGfTfw82YUltDA"
+   },
+   "device_code": "TK-ADD0-D4F2-DE32-98DD-5334",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "wrong_device",
+   "expect_usable": false
+  },
+  {
+   "name": "v1 expired",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-E83ED4FA9F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "UPfEm13eVgWTWcsmZ0O4jT_AHOfhx1ZqXuH0XqodcDVpDmZ9LJD1d_o_bY2OqCMvYms7Bvl_sGfTfw82YUltDA"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1827748800000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "expired",
+   "expect_usable": false
+  },
+  {
+   "name": "v1 expiring",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-E83ED4FA9F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "UPfEm13eVgWTWcsmZ0O4jT_AHOfhx1ZqXuH0XqodcDVpDmZ9LJD1d_o_bY2OqCMvYms7Bvl_sGfTfw82YUltDA"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1827230400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "expiring",
+   "expect_usable": true
+  },
+  {
+   "name": "v1 clock rollback",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-E83ED4FA9F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "UPfEm13eVgWTWcsmZ0O4jT_AHOfhx1ZqXuH0XqodcDVpDmZ9LJD1d_o_bY2OqCMvYms7Bvl_sGfTfw82YUltDA"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 1796558400000,
+   "last_online_ok": null,
+   "expect_state": "clock_rollback",
+   "expect_usable": false
+  },
+  {
+   "name": "tampered expiry",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-E83ED4FA9F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "UPfEm13eVgWTWcsmZ0O4jT_AHOfhx1ZqXuH0XqodcDVpDmZ9LJD1d_o_bY2OqCMvYms7Bvl_sGfTfw82YUltDA"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "bad_signature",
+   "expect_usable": false
+  },
+  {
+   "name": "garbage sig",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-E83ED4FA9F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "AAAA"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "bad_signature",
+   "expect_usable": false
+  },
+  {
+   "name": "no license",
+   "license": null,
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "not_activated",
+   "expect_usable": false
+  },
+  {
+   "name": "permanent far future",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-2540B12933\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "7uyTc1hljdtBm6RJ4uBrFRE6pSuz9I3eH-GPtREPMLM9qJquMZVgSDu4BX0HH2JWcjilME16ja385hkfxtZ6Bg"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 2573726400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "online ok in grace",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-6850656C0D\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":30,\"graceDays\":10}",
+    "sig": "8hTdwt0JvhRGAFj-z2f4haTK368bzdCTjWHPzGSrrM6RrTNMkju4qBkXprqOb4sjHcasytg7OAoMCKycqc11Ag"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1799150400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": 1796126400000,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "online required",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-6850656C0D\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":30,\"graceDays\":10}",
+    "sig": "8hTdwt0JvhRGAFj-z2f4haTK368bzdCTjWHPzGSrrM6RrTNMkju4qBkXprqOb4sjHcasytg7OAoMCKycqc11Ag"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1799668800000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": 1796126400000,
+   "expect_state": "online_required",
+   "expect_usable": false
+  },
+  {
+   "name": "revoked by feed",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-BF0928B208\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "uD0ysEAshgoVG6WYGuBnCLykSJBnXkjAZWYRz1b4Evsltg2GMT-X3oZCZyrgNB1KJ1XClrI6dtfdPMszeuqfDg"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"issuedAt\":1796126400000,\"entries\":{\"L-E83ED4FA9F\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-2540B12933\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-6850656C0D\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-BF0928B208\":{\"status\":\"revoked\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]}}}",
+    "sig": "AAQkCakRpJksVtnkujfuIsUPaEGDuXdKeJX-cE2oATwFezuZxqJpD_i_qHBQRtS7vng3uslRURH6Tt3bi6f0Cg"
+   },
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "revoked",
+   "expect_usable": false
+  },
+  {
+   "name": "suspended by feed",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-CED60EDB8F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "4lAKj1NiuY8F3gq697qo93zbDIdjTH5x3ED998Ps55yxZtaV0YDtnai9fYCkntVR_1alKcRlcKH4IidMYpcUAQ"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"issuedAt\":1796126400000,\"entries\":{\"L-E83ED4FA9F\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-2540B12933\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-6850656C0D\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-BF0928B208\":{\"status\":\"revoked\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-CED60EDB8F\":{\"status\":\"suspended\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]}}}",
+    "sig": "SK4ESmh1zeGKo9Uo2v2vTDnGWA2ASwEV7DeBKM607sQFhfa-8M2OETBFAnti3SW8d2j8cJByROq3PbBlZQbqDQ"
+   },
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "suspended",
+   "expect_usable": false
+  },
+  {
+   "name": "resumed by feed",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-CED60EDB8F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "4lAKj1NiuY8F3gq697qo93zbDIdjTH5x3ED998Ps55yxZtaV0YDtnai9fYCkntVR_1alKcRlcKH4IidMYpcUAQ"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"issuedAt\":1796126400000,\"entries\":{\"L-E83ED4FA9F\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-2540B12933\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-6850656C0D\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-BF0928B208\":{\"status\":\"revoked\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-CED60EDB8F\":{\"status\":\"active\",\"seq\":3,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]}}}",
+    "sig": "bi9Qkvd7hTxplXh1m0YbD4obxRestdKjKSrn3vcRumYqo5dY8QwlhMNR1SCOdkbM48Y-7y7fzdmiXFyjcm9eBA"
+   },
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "transfer: new doc on new device",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-0A482C3BEC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-ADD0-D4F2-DE32-98DD-5334\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":2,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "14CNgHiaRpRlk53YqeY4O4u7zC4kcJITtk72-FKAJE-XskzZmdu4pR_3zaJBDoHJXWS76yohVE_0jxiOj_48Aw"
+   },
+   "device_code": "TK-ADD0-D4F2-DE32-98DD-5334",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "transfer: old doc + feed, old device",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-0A482C3BEC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "VMalvwMJhouFsyqPlNHG9mrmzmH4gSXG7flcdJK_1IpT3-GGEm3UMzZPteEBtyk4XeKM8fQwWu_5gOTX0XZMAA"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1796126400000,
+   "feed": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"issuedAt\":1796126400000,\"entries\":{\"L-E83ED4FA9F\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-2540B12933\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-6850656C0D\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-BF0928B208\":{\"status\":\"revoked\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-CED60EDB8F\":{\"status\":\"active\",\"seq\":3,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-0A482C3BEC\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-ADD0-D4F2-DE32-98DD-5334\"]}}}",
+    "sig": "7vO3AANu5-iimzuPlnlWHjLpAW5iE_MdQhrgxjv_GsBWUuFSL1hTzOiY8Zpc1hu1XQup-LM8PMibU3XPCp-kDQ"
+   },
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "wrong_device",
+   "expect_usable": false
+  },
+  {
+   "name": "renew via feed extends expiry",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-E542E20661\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1798718400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "F3PI7LnbIXyy7wlczpmDD8QvsRfzHBMgC7kfLnek0mbkfADus9hfmlnh5RXvPiBx5rgW9JzFYtAlxYXD5XscAQ"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [],
+   "now": 1801310400000,
+   "feed": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"issuedAt\":1796126400000,\"entries\":{\"L-E83ED4FA9F\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-2540B12933\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-6850656C0D\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-BF0928B208\":{\"status\":\"revoked\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-CED60EDB8F\":{\"status\":\"active\",\"seq\":3,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-0A482C3BEC\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-ADD0-D4F2-DE32-98DD-5334\"]},\"L-E542E20661\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1830254400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]}}}",
+    "sig": "M8UdBLo_tclrq3gTI75XrGYSijAVPMpdTsDxVpdyA9PY0YnS1g4TASzsudrOtp05QIuMxN-BNr4T1Y3tUrzdDg"
+   },
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "v2 exact code",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "device_parts": [
+    "aa00000000000000",
+    "bb00000000000000",
+    "cc00000000000000",
+    "dd00000000000000",
+    "ee00000000000000"
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "v2 other code, 4/5 parts",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "aa00000000000000",
+    "bb00000000000000",
+    "cc00000000000000",
+    "dd00000000000000",
+    "zz00000000000000"
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "v2 other code, 3/5 parts",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "aa00000000000000",
+    "xx00000000000000",
+    "cc00000000000000",
+    "dd00000000000000",
+    "zz00000000000000"
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "v2 other code, 2/5 parts",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "aa00000000000000",
+    "xx00000000000000",
+    "cc00000000000000",
+    "yy00000000000000",
+    "zz00000000000000"
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "wrong_device",
+   "expect_usable": false
+  },
+  {
+   "name": "v2 OS-image clone: guid+cpu+disk match but no hardware anchor",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "aa00000000000000",
+    "xx00000000000000",
+    "yy00000000000000",
+    "dd00000000000000",
+    "ee00000000000000"
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "wrong_device",
+   "expect_usable": false
+  },
+  {
+   "name": "v2 board swapped, uuid kept: still valid",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "aa00000000000000",
+    "bb00000000000000",
+    "yy00000000000000",
+    "dd00000000000000",
+    "ee00000000000000"
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "v2 disk+os reinstall (guid,disk new): uuid+board+cpu keep it valid",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "nn00000000000000",
+    "bb00000000000000",
+    "cc00000000000000",
+    "dd00000000000000",
+    "mm00000000000000"
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "v2 license without recorded anchors: 3 plain matches suffice",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-24CA2D0218\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"\",\"\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "jPy2mkaIlP2xL36_p75rIqZgDZep5-bA_ol5gRa5GZ__HIx6IiOkVenQ-Hop991Lo_mzAeZvoXJIP8url6pICw"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "aa00000000000000",
+    "",
+    "",
+    "dd00000000000000",
+    "ee00000000000000"
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "valid",
+   "expect_usable": true
+  },
+  {
+   "name": "v2 empty parts never match",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "wrong_device",
+   "expect_usable": false
+  },
+  {
+   "name": "v2 missing slots not counted",
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":2,\"product\":\"trackit\",\"licenseId\":\"L-502A4A20EC\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30,\"hw\":{\"TK-4A16-CB7F-4AE7-7BEF-90AD\":[\"aa00000000000000\",\"bb00000000000000\",\"cc00000000000000\",\"dd00000000000000\",\"ee00000000000000\"]}}",
+    "sig": "ymwfprJJHIqcmCdQ_FtvXK3Evgmi1bmMRNE3ZaurYjd2EswUWStH1FTdPyTP2zUXSzBrXHvCOxHH48M2VTmWDg"
+   },
+   "device_code": "TK-785E-E07A-31A6-1AAD-FEA3",
+   "device_parts": [
+    "aa00000000000000",
+    "bb00000000000000",
+    "",
+    "",
+    ""
+   ],
+   "now": 1796126400000,
+   "feed": null,
+   "last_seen": 0,
+   "last_online_ok": null,
+   "expect_state": "wrong_device",
+   "expect_usable": false
+  }
+ ],
+ "extra": {
+  "seq_pair": {
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "now": 1796126400000,
+   "old": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-237743D528\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1798718400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "0EgU4Y0mPiBBOqrw39Fo0B6nj4EW5tdZ9khiAwWWrPNAhBDUxSzYluVZsVjK71saV--2JmxYpdHtbMV56q7LCw"
+   },
+   "new": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-237743D528\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1830254400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":2,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "nw57CfVrmxPA1hhV9ToVfte_sjojJo-MrzfW8TUXnGmZj2RjpaYMw8E4y1yKl3ndTjyNSYcJYsplIT46NiUYDQ"
+   }
+  },
+  "feed_revoke": {
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-BF0928B208\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "uD0ysEAshgoVG6WYGuBnCLykSJBnXkjAZWYRz1b4Evsltg2GMT-X3oZCZyrgNB1KJ1XClrI6dtfdPMszeuqfDg"
+   },
+   "feed": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"issuedAt\":1796126400000,\"entries\":{\"L-E83ED4FA9F\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-2540B12933\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-6850656C0D\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-BF0928B208\":{\"status\":\"revoked\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-CED60EDB8F\":{\"status\":\"active\",\"seq\":3,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-0A482C3BEC\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-ADD0-D4F2-DE32-98DD-5334\"]},\"L-E542E20661\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1830254400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-502A4A20EC\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-24CA2D0218\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-237743D528\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1830254400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]}}}",
+    "sig": "BNMo85MRNdcN-snWdf90eKSwbStGHsJ9m1PnhR7J8PhrrZ30iot8XF0KShyXvtBC7-BX5HJjQeH4rOL-jinrCg"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "now": 1796126400000
+  },
+  "feed_stale": {
+   "license": {
+    "trackit": 1,
+    "payload": "{\"v\":1,\"product\":\"trackit\",\"licenseId\":\"L-CED60EDB8F\",\"customerId\":\"C-789A347D\",\"customerName\":\"Vector Shop\",\"issuedAt\":1796126400000,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"],\"maxDevices\":1,\"features\":[\"sales\",\"purchases\",\"stock\",\"catalog\",\"customers\",\"suppliers\",\"debts\",\"expenses\",\"profits\",\"reports\",\"users\",\"backup\"],\"seq\":1,\"onlineCheckDays\":null,\"graceDays\":30}",
+    "sig": "4lAKj1NiuY8F3gq697qo93zbDIdjTH5x3ED998Ps55yxZtaV0YDtnai9fYCkntVR_1alKcRlcKH4IidMYpcUAQ"
+   },
+   "device_code": "TK-4A16-CB7F-4AE7-7BEF-90AD",
+   "now": 1796126400000
+  },
+  "feed_older": {
+   "trackit": 1,
+   "payload": "{\"v\":1,\"product\":\"trackit\",\"issuedAt\":1795262400000,\"entries\":{\"L-E83ED4FA9F\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-2540B12933\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":null,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-6850656C0D\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-BF0928B208\":{\"status\":\"revoked\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-CED60EDB8F\":{\"status\":\"active\",\"seq\":3,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-0A482C3BEC\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1827662400000,\"devices\":[\"TK-ADD0-D4F2-DE32-98DD-5334\"]},\"L-E542E20661\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1830254400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-502A4A20EC\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-24CA2D0218\":{\"status\":\"active\",\"seq\":1,\"expiresAt\":1827662400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]},\"L-237743D528\":{\"status\":\"active\",\"seq\":2,\"expiresAt\":1830254400000,\"devices\":[\"TK-4A16-CB7F-4AE7-7BEF-90AD\"]}}}",
+   "sig": "338KuNFEnz27MvymJd_KHJ-2yIl-udfw_n-6ABXVi3VH3V64CM_C_Q96JsmgeIFLofSWOGe6kpbNsZgk-mZ6Bg"
+  }
+ }
+}

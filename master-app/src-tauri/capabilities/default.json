@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Trackit Master main window. File dialogs and all file I/O happen inside the Rust backend; no fs/shell/opener plugin is exposed to the web view.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

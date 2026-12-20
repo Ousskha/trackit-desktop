@@ -1,0 +1,27 @@
+[package]
+name = "trackit-license"
+version = "0.1.0"
+edition = "2021"
+description = "Trackit licensing core: Ed25519 verification, license state machine, device matching, vault. Contains NO private keys and NO signing code."
+
+[dependencies]
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+sha2 = "0.10"
+base64 = "0.22"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+aes-gcm = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Security_Cryptography",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Memory",
+] }
+
+[dev-dependencies]
+tempfile = "3"

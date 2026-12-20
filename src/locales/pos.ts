@@ -1,0 +1,58 @@
+import type { Ns } from "@/lib/i18n-ns";
+
+
+const dict: Ns = {
+  ar: {
+    allProducts: "كل المنتجات",
+    allStock: "كل المخزون",
+    otherProducts: "منتوجات أخرى",
+    noCategory: "بدون صنف",
+    browse: "تصفح",
+    productCount: "{n} منتج",
+    allCategories: "كل الأصناف",
+    topSelling: "الأكثر مبيعاً",
+    unit: "وحدة",
+    backToCategories: "رجوع للأصناف",
+    ticket: "تذكرة",
+    invoice: "فاتورة",
+    selectPlaceholder: "اختر...",
+    searchPlaceholder: "بحث...",
+    noResults: "لا توجد نتائج",
+  },
+  fr: {
+    allProducts: "Tous les produits",
+    allStock: "Tout le stock",
+    otherProducts: "Autres produits",
+    noCategory: "Sans catégorie",
+    browse: "Parcourir",
+    productCount: "{n} produits",
+    allCategories: "Toutes les catégories",
+    topSelling: "Meilleures ventes",
+    unit: "unité",
+    backToCategories: "Retour aux catégories",
+    ticket: "Ticket",
+    invoice: "Facture",
+    selectPlaceholder: "Choisir...",
+    searchPlaceholder: "Recherche...",
+    noResults: "Aucun résultat",
+  },
+  en: {
+    allProducts: "All products",
+    allStock: "All stock",
+    otherProducts: "Other products",
+    noCategory: "No category",
+    browse: "Browse",
+    productCount: "{n} products",
+    allCategories: "All categories",
+    topSelling: "Top selling",
+    unit: "unit",
+    backToCategories: "Back to categories",
+    ticket: "Receipt",
+    invoice: "Invoice",
+    selectPlaceholder: "Select...",
+    searchPlaceholder: "Search...",
+    noResults: "No results",
+  },
+};
+
+export default dict;

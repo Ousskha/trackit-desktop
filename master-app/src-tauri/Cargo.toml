@@ -1,0 +1,22 @@
+[package]
+name = "trackit-master"
+version = "0.1.0"
+description = "Trackit Master — owner control center for Trackit licensing (Windows)"
+authors = ["Trackit"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "trackit_master_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+trackit-master-core = { path = "../../crates/trackit-master-core" }
+trackit-license = { path = "../../crates/trackit-license" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

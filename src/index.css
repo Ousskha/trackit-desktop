@@ -1,0 +1,318 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   Trackit — Premium POS & Inventory
+   Color system: Deep Blue + Electric Blue + soft accents
+   ============================================================ */
+
+@layer base {
+  /* DARK THEME (default) — Deep navy + electric blue, premium SaaS feel */
+  :root {
+    color-scheme: dark;
+    --background: 222 45% 7%;
+    --foreground: 210 40% 98%;
+
+    --card: 222 40% 11%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 222 40% 12%;
+    --popover-foreground: 210 40% 98%;
+
+    /* Electric blue primary */
+    --primary: 217 92% 60%;
+    --primary-foreground: 222 47% 6%;
+    --primary-glow: 210 100% 70%;
+
+    --secondary: 222 30% 16%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 222 28% 14%;
+    --muted-foreground: 215 20% 68%;
+
+    --accent: 199 95% 60%;
+    --accent-foreground: 222 47% 6%;
+
+    --success: 152 72% 45%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 95% 58%;
+    --warning-foreground: 222 47% 6%;
+
+    --destructive: 0 80% 62%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 222 28% 19%;
+    --input: 222 28% 17%;
+    --ring: 217 92% 60%;
+
+    --radius: 0.85rem;
+
+    --gradient-primary: linear-gradient(135deg, hsl(222 80% 52%), hsl(199 95% 60%));
+    --gradient-card: linear-gradient(145deg, hsl(222 40% 13%), hsl(222 40% 9%));
+    --gradient-bg: radial-gradient(ellipse at top, hsl(222 50% 12%), hsl(222 45% 6%));
+    --gradient-success: linear-gradient(135deg, hsl(152 72% 45%), hsl(170 70% 48%));
+    --gradient-warning: linear-gradient(135deg, hsl(38 95% 58%), hsl(20 92% 58%));
+    --gradient-danger: linear-gradient(135deg, hsl(0 80% 62%), hsl(340 80% 58%));
+    --gradient-hero: linear-gradient(135deg, hsl(217 92% 60%), hsl(260 80% 65%));
+
+    --shadow-sm: 0 2px 8px -2px hsl(222 60% 3% / 0.5);
+    --shadow-md: 0 8px 24px -8px hsl(222 60% 3% / 0.6);
+    --shadow-lg: 0 20px 50px -15px hsl(222 60% 3% / 0.75);
+    --shadow-glow: 0 0 40px hsl(217 92% 60% / 0.35);
+
+    --transition-smooth: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+
+    --sidebar-background: 222 48% 8%;
+    --sidebar-foreground: 210 30% 90%;
+    --sidebar-primary: 217 92% 60%;
+    --sidebar-primary-foreground: 222 47% 6%;
+    --sidebar-accent: 222 30% 14%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 222 28% 17%;
+    --sidebar-ring: 217 92% 60%;
+  }
+
+  /* LIGHT THEME — clean Apple/Shopify inspired */
+  .light {
+    color-scheme: light;
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 217 92% 55%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 217 92% 65%;
+
+    --secondary: 210 30% 95%;
+    --secondary-foreground: 222 47% 14%;
+
+    --muted: 210 30% 94%;
+    --muted-foreground: 215 16% 45%;
+
+    --accent: 199 95% 50%;
+    --accent-foreground: 0 0% 100%;
+
+    --success: 152 65% 40%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 95% 50%;
+    --warning-foreground: 0 0% 100%;
+
+    --destructive: 0 75% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 215 20% 88%;
+    --input: 215 20% 90%;
+    --ring: 217 92% 55%;
+
+    --gradient-primary: linear-gradient(135deg, hsl(217 92% 55%), hsl(199 95% 55%));
+    --gradient-card: linear-gradient(145deg, hsl(0 0% 100%), hsl(210 40% 98%));
+    --gradient-bg: radial-gradient(ellipse at top, hsl(210 50% 97%), hsl(210 40% 94%));
+    --gradient-success: linear-gradient(135deg, hsl(152 65% 40%), hsl(170 65% 42%));
+    --gradient-warning: linear-gradient(135deg, hsl(38 95% 50%), hsl(20 92% 52%));
+    --gradient-danger: linear-gradient(135deg, hsl(0 75% 55%), hsl(340 75% 55%));
+    --gradient-hero: linear-gradient(135deg, hsl(217 92% 55%), hsl(260 75% 60%));
+
+    --shadow-sm: 0 1px 3px hsl(215 20% 50% / 0.08);
+    --shadow-md: 0 6px 18px -6px hsl(215 30% 35% / 0.15);
+    --shadow-lg: 0 18px 40px -15px hsl(215 30% 35% / 0.22);
+    --shadow-glow: 0 0 30px hsl(217 92% 55% / 0.25);
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 47% 18%;
+    --sidebar-primary: 217 92% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 30% 95%;
+    --sidebar-accent-foreground: 222 47% 14%;
+    --sidebar-border: 215 20% 90%;
+    --sidebar-ring: 217 92% 55%;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+
+  html { direction: rtl; }
+  html[dir="ltr"] { direction: ltr; }
+
+  body {
+    @apply bg-background text-foreground;
+    background: var(--gradient-bg);
+    background-attachment: fixed;
+    font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Smooth scrollbar — premium feel */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted));
+    border-radius: 10px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / 0.5); background-clip: padding-box; }
+}
+
+/* Let the browser draw its native calendar for the actual theme. Inverting
+   an already-light dark-scheme icon made it black again, including in portals. */
+input:is([type="date"], [type="datetime-local"], [type="month"], [type="time"], [type="week"]) {
+  color-scheme: dark;
+  color: hsl(var(--foreground));
+}
+.light input:is([type="date"], [type="datetime-local"], [type="month"], [type="time"], [type="week"]) { color-scheme: light; }
+input::-webkit-calendar-picker-indicator { filter: none; opacity: 0.9; cursor: pointer; }
+/* Date fields are calendar-only: pressing anywhere on the field (icon or
+   numbers) opens the calendar. The number pad never opens for dates. */
+input:is([type="date"], [type="datetime-local"]) { cursor: pointer; position: relative; }
+input:is([type="date"], [type="datetime-local"])::-webkit-calendar-picker-indicator { cursor: pointer; padding: 2px; }
+input:hover::-webkit-calendar-picker-indicator,
+input:focus-visible::-webkit-calendar-picker-indicator { opacity: 1; }
+input:disabled::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: default; }
+input::-webkit-datetime-edit { color: hsl(var(--foreground)); }
+
+@layer components {
+  .glass-card {
+    background: var(--gradient-card);
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-md);
+  }
+
+  /* Large POS catalogs must remain cheap to paint on modest devices.
+     The grid is windowed (VirtualProductGrid), so tiles stay light. */
+  .pos-catalog-item { content-visibility: auto; contain-intrinsic-size: 150px; contain: layout paint style; }
+
+  /* Performance: reduce motion for low-end devices */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Smooth scrolling optimization */
+  .overflow-y-auto {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  /* Page building blocks */
+  .surface {
+    @apply rounded-xl border border-border bg-card;
+    box-shadow: var(--shadow-sm);
+  }
+  .eyebrow {
+    @apply text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .vf-toolbar {
+    @apply surface p-2.5 flex flex-col gap-2 md:flex-row md:items-center;
+  }
+  .vf-table-shell { @apply surface overflow-hidden; }
+  .vf-table { @apply w-full text-sm border-collapse; }
+  .vf-table thead th {
+    @apply text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground text-start px-4 py-3 border-b border-border bg-secondary/50 whitespace-nowrap;
+  }
+  .vf-table tbody td {
+    @apply px-4 py-3 border-b border-border/70 align-middle;
+  }
+  .vf-table tbody tr:last-child td { @apply border-b-0; }
+  .vf-table tbody tr { @apply transition-colors; }
+  .vf-table tbody tr:hover { @apply bg-secondary/40; }
+
+  .stat-card {
+    @apply glass-card rounded-2xl p-5 transition-all duration-300 hover:-translate-y-1;
+    box-shadow: var(--shadow-md);
+  }
+  .stat-card:hover { box-shadow: var(--shadow-lg); }
+
+  .gradient-text {
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .icon-tile {
+    @apply flex items-center justify-center rounded-xl;
+    background: var(--gradient-primary);
+    box-shadow: var(--shadow-glow);
+  }
+
+  /* Trackit brand mark — used in sidebar/auth/splash */
+  .brand-mark {
+    background: var(--gradient-hero);
+    box-shadow: 0 8px 32px -8px hsl(217 92% 60% / 0.5);
+  }
+}
+
+/* ============================================================
+   Quick Actions drawer — themed panel (shared palette)
+   ============================================================ */
+.vf-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 60;
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  border-inline-start: 1px solid hsl(var(--border));
+  box-shadow: var(--shadow-lg);
+  animation: vf-drawer-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[dir="rtl"] .vf-drawer { animation-name: vf-drawer-in-rtl; }
+
+@keyframes vf-drawer-in {
+  from { transform: translateX(103%); opacity: 0.6; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes vf-drawer-in-rtl {
+  from { transform: translateX(-103%); opacity: 0.6; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vf-drawer { animation-duration: 0.01ms; }
+}
+
+/* ============= Splash screen animation ============= */
+@keyframes vf-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.06); opacity: 0.85; }
+}
+@keyframes vf-spin { to { transform: rotate(360deg); } }
+.vf-splash-logo { animation: vf-pulse 1.6s ease-in-out infinite; }
+.vf-splash-ring {
+  border-top-color: hsl(var(--primary));
+  animation: vf-spin 1s linear infinite;
+}
+
+/* Self-hosted Cairo (works offline, no render-blocking network request) */
+@font-face{font-family:'Cairo';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/cairo-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/cairo-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/cairo-arabic-600-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/cairo-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/cairo-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/cairo-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:800;font-display:swap;src:url(/fonts/cairo-arabic-800-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:800;font-display:swap;src:url(/fonts/cairo-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+
+/* ============= Speed first: no animations, no blur ============= */
+*, *::before, *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+[class*="backdrop-blur"], .glass-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.animate-spin, .vf-splash-ring { animation: vf-spin 0.9s linear infinite !important; }

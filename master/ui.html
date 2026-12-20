@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trackit Master</title>
+<style>:root{--bg:#0b1220;--card:#131c2e;--fg:#e6ebf5;--mut:#8a97b1;--pri:#3b82f6;--bad:#ef4444;--ok:#22c55e}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid #223}h1{font-size:18px;margin:0;flex:1}
+nav button{background:none;border:0;color:var(--mut);padding:8px 12px;cursor:pointer;font-size:14px}nav button.on{color:var(--fg);border-bottom:2px solid var(--pri)}
+main{padding:20px;max-width:1100px;margin:auto}.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:16px}
+input,select,textarea{background:#0b1220;color:var(--fg);border:1px solid #2a3753;border-radius:8px;padding:8px;width:100%;font:inherit}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+button.b{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}button.b.s{background:#2a3753}button.b.d{background:var(--bad)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #223;font-size:13px}code{font-size:12px;word-break:break-all}
+.tag{padding:2px 8px;border-radius:99px;font-size:11px;background:#2a3753}.active{background:#14532d}.expired,.suspended{background:#78350f}.revoked{background:#7f1d1d}
+.hide{display:none}.feat{display:inline-flex;gap:4px;margin:2px 8px 2px 0;align-items:center}.feat input{width:auto}</style></head><body>
+<div id="login" style="max-width:360px;margin:20vh auto" class="card"><h1>Trackit MASTER</h1><label>Owner passphrase</label><input id="pw" type="password" autofocus><p id="lerr" style="color:var(--bad)"></p><button class="b" onclick="unlock()">Unlock</button></div>
+<div id="app" class="hide"><header><h1>Trackit MASTER</h1><nav id="nav"></nav><button class="b s" onclick="api('lock').then(()=>location.reload())">Lock</button></header><main id="main"></main></div>
+<script>
+const F=["sales","purchases","stock","catalog","customers","suppliers","debts","expenses","profits","reports","users","backup"];
+let T="",tab="licenses";
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function api(a,b={}){const r=await fetch("/api/"+a,{method:"POST",headers:{"content-type":"application/json","x-token":T},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+async function unlock(){try{const r=await api("unlock",{passphrase:$("#pw").value});T=r.token;$("#login").classList.add("hide");$("#app").classList.remove("hide");PUB=r.pub;go("licenses")}catch(e){$("#lerr").textContent=e.message}}
+let PUB="";
+function go(t){tab=t;$("#nav").innerHTML=["licenses","customers","new license","feed","audit"].map(x=>`<button class="${x==tab?"on":""}" onclick="go('${x}')">${x}</button>`).join("");({licenses,customers,"new license":newLic,feed,audit})[t]().catch(e=>alert(e.message))}
+function dl(name,text,type="application/json"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+async function act(a,b,name){try{const r=await api(a,b);if(r.file)dl((r.license?.licenseId||"license")+".seq"+(r.license?.seq||"")+".trackit.json",r.file);go("licenses")}catch(e){alert(e.message)}}
+async function licenses(){const q=window.q||"",st=window.st||"";const L=await api("list",{q,status:st||undefined});
+$("#main").innerHTML=`<div class="card row"><div><label>Search</label><input value="${esc(q)}" onchange="q=this.value;go('licenses')"></div><div><label>Status</label><select onchange="st=this.value;go('licenses')">${["","active","expired","suspended","revoked"].map(s=>`<option ${s==st?"selected":""}>${s}</option>`).join("")}</select></div></div>
+<div class="card"><table><tr><th>License</th><th>Customer</th><th>Status</th><th>Expires</th><th>Devices</th><th>Actions</th></tr>${L.map(l=>`<tr><td><code>${l.licenseId}</code><br>seq ${l.seq}</td><td>${esc(l.customerName)}</td><td><span class="tag ${l.effective}">${l.effective}</span></td><td>${l.expiresAt?new Date(l.expiresAt).toISOString().slice(0,10):"permanent"}</td><td><code>${l.devices.join("<br>")}</code><br>${l.devices.length}/${l.maxDevices}</td><td>
+<button class="b s" onclick="p('${l.licenseId}','renew')">Renew</button> <button class="b s" onclick="p('${l.licenseId}','${l.status=="suspended"?"resume":"suspend"}')">${l.status=="suspended"?"Resume":"Suspend"}</button> <button class="b d" onclick="p('${l.licenseId}','revoke')">Revoke</button> <button class="b s" onclick="p('${l.licenseId}','transfer')">Transfer</button> <button class="b s" onclick="p('${l.licenseId}','addDevice')">+Device</button> <button class="b s" onclick="p('${l.licenseId}','file')">File</button> <button class="b s" onclick="p('${l.licenseId}','package')">Package</button> <button class="b s" onclick="p('${l.licenseId}','history')">History</button></td></tr>`).join("")}</table></div>`}
+async function p(id,a){try{
+if(a=="renew"){const d=prompt("Duration: monthly|quarterly|semiannual|annual|permanent|<days>","annual");if(d)return act("renew",{licenseId:id,duration:/^\d+$/.test(d)?+d:d})}
+else if(a=="transfer"){const f=prompt("Old device code");const t=f&&prompt("New device code");if(t)return act("transfer",{licenseId:id,from:f,to:t})}
+else if(a=="addDevice"){const d=prompt("New device code");if(d)return act("addDevice",{licenseId:id,device:d})}
+else if(a=="revoke"){if(confirm("Revoke permanently?"))return act("revoke",{licenseId:id})}
+else if(a=="file"){const r=await api("doc",{licenseId:id});dl(id+".trackit.json",r.file)}
+else if(a=="package"){const r=await api("package",{licenseId:id});const bin=Uint8Array.from(atob(r.b64),c=>c.charCodeAt(0));const x=document.createElement("a");x.href=URL.createObjectURL(new Blob([bin]));x.download=id+".zip";x.click()}
+else if(a=="history"){alert(JSON.stringify(await api("history",{licenseId:id}).then(h=>h.map(e=>new Date(e.ts).toISOString().slice(0,16)+" "+e.action+" #"+e.seq)),null,1))}
+else return act(a,{licenseId:id})}catch(e){alert(e.message)}}
+async function customers(){const C=await api("customers");$("#main").innerHTML=`<div class="card"><h3>New customer</h3><div class="row"><div><label>Name</label><input id="cn"></div><div><label>Phone</label><input id="cp"></div><div><label>Email</label><input id="ce"></div></div><p><button class="b" onclick="addC()">Add</button></p></div><div class="card"><table><tr><th>ID</th><th>Name</th><th>Phone</th><th>Email</th></tr>${C.map(c=>`<tr><td><code>${c.id}</code></td><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td></tr>`).join("")}</table></div>`}
+async function addC(){try{await api("addCustomer",{name:$("#cn").value,phone:$("#cp").value,email:$("#ce").value});go("customers")}catch(e){alert(e.message)}}
+async function newLic(){const C=await api("customers");$("#main").innerHTML=`<div class="card"><div class="row"><div><label>Customer</label><select id="lc">${C.map(c=>`<option value="${c.id}">${esc(c.name)} (${c.id})</option>`).join("")}</select></div>
+<div><label>Duration</label><select id="ld">${["monthly","quarterly","semiannual","annual","permanent"].map(d=>`<option ${d=="annual"?"selected":""}>${d}</option>`).join("")}</select></div><div><label>Custom days (overrides)</label><input id="ldd" type="number"></div><div><label>Max devices</label><input id="lm" type="number" value="1" min="1"></div></div>
+<label>Device codes (one per line, from the customer's activation screen)</label><textarea id="ldv" rows="3"></textarea>
+<div class="row"><div><label>Status feed URL (optional)</label><input id="lf" placeholder="https://…/feed.json"></div><div><label>Online check every N days (blank = never)</label><input id="lo" type="number"></div><div><label>Grace days</label><input id="lg" type="number" value="30"></div></div>
+<label>Modules</label><div>${F.map(f=>`<label class="feat"><input type="checkbox" class="ft" value="${f}" checked>${f}</label>`).join("")}</div><p><button class="b" onclick="issue()">Generate signed license</button></p></div>`}
+async function issue(){try{const dev=$("#ldv").value.split(/\s+/).filter(Boolean);const dd=$("#ldd").value;const r=await api("issue",{customerId:$("#lc").value,duration:dd?+dd:$("#ld").value,devices:dev,maxDevices:+$("#lm").value,features:[...document.querySelectorAll(".ft:checked")].map(x=>x.value),feedUrl:$("#lf").value,onlineCheckDays:$("#lo").value?+$("#lo").value:null,graceDays:+$("#lg").value});dl(r.license.licenseId+".trackit.json",r.file);go("licenses")}catch(e){alert(e.message)}}
+async function feed(){$("#main").innerHTML=`<div class="card"><p>Public key for builds: <code>${PUB}</code></p><p>The signed status feed lets online customers learn about revocation/renewal/transfer. Publish <b>feed.json</b> at each license's feed URL (any static host).</p><button class="b" onclick="dlFeed()">Download feed.json</button></div>`}
+async function dlFeed(){const r=await api("feed");dl("feed.json",r.file)}
+async function audit(){const r=await api("audit");$("#main").innerHTML=`<div class="card">Chain: <b style="color:${r.verify.ok?"var(--ok)":"var(--bad)"}">${r.verify.ok?"intact ("+r.verify.entries+" entries)":"TAMPERED at #"+r.verify.at}</b><table>${r.entries.map(e=>`<tr><td>${new Date(e.ts).toISOString().slice(0,19)}</td><td>${e.action}</td><td><code>${esc(JSON.stringify(e.data))}</code></td></tr>`).join("")}</table></div>`}
+</script></body></html>
