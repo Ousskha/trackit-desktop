@@ -180,7 +180,7 @@ fn dpapi_vault_full_lifecycle_with_real_license() {
         LicenseService::new(vault, dev(&code), &v.public_key, BuildKind::Release)
     };
     let s = mk();
-    assert_eq!(s.status(now).vault_kind, "dpapi");
+    assert_eq!(s.status(now).vault_kind, "windows-dpapi");
     assert!(s.import_text(&text(&doc_of(&v, "v1 valid")), now).unwrap().usable);
     let file = d.path().join("license.vault");
     let raw = std::fs::read(&file).unwrap();
