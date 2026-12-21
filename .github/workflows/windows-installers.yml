@@ -115,6 +115,9 @@ jobs:
           VITE_TRACKIT_PUBKEY: ${{ vars.TRACKIT_PUBKEY }}
         run: npm run tauri build
       - name: Verify embedded web bundle
+        env:
+          TRACKIT_BUILD_KIND: ${{ env.KIND == 'release' && 'release' || 'unlicensed-test' }}
+          VITE_TRACKIT_PUBKEY: ${{ vars.TRACKIT_PUBKEY }}
         run: npm run verify:desktop
       - name: Verify Client/Master separation (no owner code or key material in the Client)
         run: node scripts/verify-separation.mjs target/release/trackit.exe
