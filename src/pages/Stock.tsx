@@ -21,6 +21,7 @@ import DateRangeFilter, {
   rangeBounds,
   type DateRangeValue,
 } from "@/components/ui/date-range-filter";
+import StockDocsTab from "@/components/StockDocs";
 import { AddStockDialog, StockOperationDialog } from "@/components/StockDialogs";
 import { movementDirection } from "@/lib/stock";
 import dict from "@/locales/stock";
@@ -30,7 +31,7 @@ import SortSelect from "@/components/ui/sort-select";
 import { usePagination, useDebouncedValue } from "@/lib/performance";
 
 type Filter = "all" | "low" | "out";
-type Tab = "levels" | "movements";
+type Tab = "levels" | "movements" | "documents";
 type LossFilter = "all" | "expired" | "returns";
 type MovementFilter = "all" | "in" | "out" | "adjust";
 type MovementSort = "newest" | "oldest" | "qtyHigh" | "qtyLow";
@@ -204,7 +205,7 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
   const nav = useNavigate();
   const { t } = useT(dict);
   const [urlParams] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(urlParams.get("tab") === "movements" ? "movements" : "levels");
+  const [tab, setTab] = useState<Tab>(["movements", "documents"].includes(urlParams.get("tab") || "") ? (urlParams.get("tab") as Tab) : "levels");
   const [q, setQ] = useState("");
   const debouncedQ = useDebouncedValue(q, 100);
   const [filter, setFilter] = useState<Filter>("all");
@@ -337,6 +338,7 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
           options={[
             { value: "levels", label: t("levelsTab"), icon: Boxes, count: all.length },
             { value: "movements", label: t("movementsTab"), icon: HistoryIcon, count: movements.length },
+            { value: "documents", label: t("documentsTab"), icon: FileText },
           ]}
         />
         <Button variant="secondary" size="lg" onClick={() => nav("/activity")}>
@@ -418,6 +420,8 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
             </div>
           )}
         </>
+      ) : tab === "documents" ? (
+        <StockDocsTab initialQuery={urlParams.get("q") || ""} />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">

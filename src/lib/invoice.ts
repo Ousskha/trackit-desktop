@@ -901,4 +901,4 @@ export function printDebtDoc(d: DebtDocData, s: Settings, docType: DocType) {
 }
 
 /** Building blocks for documents defined outside this file (stock documents). */
-export { docPayload as buildDocPayload, langOf as docLangOf, fdate as docFdate, fmoney as docFmoney, esc as docEsc, DEFAULT_LOGO as DOC_DEFAULT_LOGO, DEFAULT_NAME as DOC_DEFAULT_NAME };
+export { a4HeadHtml as docHeadHtml, docPayload as buildDocPayload, langOf as docLangOf, fdate as docFdate, fmoney as docFmoney, esc as docEsc, DEFAULT_LOGO as DOC_DEFAULT_LOGO, DEFAULT_NAME as DOC_DEFAULT_NAME };

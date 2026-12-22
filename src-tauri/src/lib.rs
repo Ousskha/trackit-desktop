@@ -102,6 +102,19 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        // The webview may only ever show the app itself. Any other address (a stray link,
+        // a redirect) is refused instead of replacing the UI with a browser-like page.
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry, ()>::new("trackit-nav-guard")
+                .on_navigation(|_webview, url| {
+                    let host = url.host_str().unwrap_or("");
+                    matches!(url.scheme(), "tauri" | "about" | "blob" | "data")
+                        || host == "tauri.localhost"
+                        || host == "localhost"
+                        || host == "127.0.0.1"
+                })
+                .build(),
+        )
         .manage(service)
         .invoke_handler(tauri::generate_handler![license_status, license_import, license_remove, license_refresh_feed])
         .setup(|app| {

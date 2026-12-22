@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useProducts, useSettings } from "@/lib/live-store";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, ensureSettings, type MovementType, type PaymentMethod, type Product } from "@/lib/db";
@@ -25,8 +25,11 @@ import { useT } from "@/hooks/use-t";
 import dict from "@/locales/stock";
 import { fmtMoney } from "@/lib/format";
 import { todayDateInput } from "@/lib/date-filters";
-import { OPERATION_TYPES, movementActor, writeMovement } from "@/lib/stock";
-import { logActivity } from "@/lib/activity";
+import { OPERATION_TYPES } from "@/lib/stock";
+import { newRequestId, recordStockOperation, recordStockPurchase } from "@/lib/stock-ops";
+import { previewStockDoc } from "@/lib/stock-doc";
+import { docTypeOf } from "@/lib/invoice";
+import type { StockDoc, StockDocKind } from "@/lib/db";
 
 const PAYMENT_METHODS: { v: PaymentMethod; label: string }[] = [
   { v: "cash", label: "cash" },
@@ -79,6 +82,8 @@ export function AddStockDialog({
   const [paid, setPaid] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const requestId = useRef(newRequestId());
   const [padQty, setPadQty] = useState(false);
   const [padCost, setPadCost] = useState(false);
 
@@ -87,6 +92,9 @@ export function AddStockDialog({
 
   useEffect(() => {
     if (!open) return;
+    requestId.current = newRequestId();
+    lock.current = false;
+    setBusy(false);
     setPid(productId ? String(productId) : "");
     setQty("");
     setUnitCost("");
@@ -121,65 +129,26 @@ export function AddStockDialog({
       toast.error(t("qtyRequired"));
       return;
     }
+    if (lock.current) return; // double click / retry guard (synchronous, before any await)
+    lock.current = true;
     setBusy(true);
-    const actor = await movementActor();
-    const dateTs = dateToTs(date);
     try {
-      await db.transaction("rw", db.products, db.movements, db.purchases, db.settings, async () => {
-        const fresh = (await db.products.get(product.id!)) as Product;
-        if (!fresh) throw new Error(t("productRequired"));
-
-        // With a supplier the operation becomes a real purchase invoice:
-        // sequential number, supplier balance and payment state.
-        let invoiceNumber = "";
-        if (supplier) {
-          const rows = await db.settings.toArray();
-          const s = rows[0];
-          if (!s?.id) throw new Error(t("productRequired"));
-          const next = (s.purchaseSeq || 0) + 1;
-          await db.settings.update(s.id, { purchaseSeq: next });
-          invoiceNumber = `P-${String(next).padStart(6, "0")}`;
-          await db.purchases.add({
-            productId: fresh.id!,
-            supplierId: supplier.id,
-            quantity,
-            unitPrice: cost,
-            total,
-            paid: paidAmount,
-            date: dateTs,
-            groupId: dateTs,
-            invoiceNumber,
-            note: note.trim() || undefined,
-            remaining,
-            paymentMethod: method,
-          });
-        }
-
-        await writeMovement({
-          ...actor,
-          product: fresh,
-          type: "stock_in",
-          quantity,
-          unitCost: cost,
-          date: dateTs,
-          refType: supplier ? "purchase" : "stock",
-          reference: invoiceNumber || undefined,
-          partyName: supplier?.name,
-          note: note.trim() || undefined,
-        });
-
-        if (cost > 0) {
-          await db.products.update(fresh.id!, {
-            firstPurchasePrice: fresh.firstPurchasePrice ?? cost,
-            lastPurchasePrice: cost,
-          });
-        }
+      const { doc } = await recordStockPurchase({
+        requestId: requestId.current,
+        productId: product.id!,
+        quantity,
+        unitCost: cost,
+        date: dateToTs(date),
+        supplier: supplier ? { id: supplier.id!, name: supplier.name } : undefined,
+        paymentMethod: method,
+        paid: supplier ? paidAmount : total,
+        note,
       });
-      await logActivity("stock_in", `${product.name}: +${quantity}${supplier ? ` — ${supplier.name}` : ""}`);
-      toast.success(t("addedStock"));
+      toast.success(t("addedStock"), settings ? { action: { label: t("viewDoc"), onClick: () => previewStockDoc(doc, settings, docTypeOf(settings.invoiceFormat || "a4")) } } : undefined);
       onOpenChange(false);
       onDone?.();
     } catch (err: any) {
+      lock.current = false;
       toast.error(err?.message || t("qtyRequired"));
     } finally {
       setBusy(false);
@@ -486,7 +455,10 @@ const OP_LABEL: Record<string, string> = {
   lost: "lostType",
   adjustment: "adjustmentType",
   inventory: "inventoryType",
+  manual_in: "manualInType",
+  manual_out: "manualOutType",
 };
+const OP_KINDS: StockDocKind[] = ["customer_return", "supplier_return", "damaged", "expired", "lost", "manual_in", "manual_out", "adjustment", "inventory"];
 
 export function StockOperationDialog({
   open,
@@ -504,91 +476,102 @@ export function StockOperationDialog({
   onAddStock?: () => void;
 }) {
   const { t } = useT(dict);
+  const settings = useSettings();
   const options = useProductOptions();
-  const [type, setType] = useState<MovementType>(defaultType);
+  const initialKind = (OP_KINDS as string[]).includes(defaultType) ? (defaultType as StockDocKind) : "customer_return";
+  const [type, setType] = useState<StockDocKind>(initialKind);
   const [pid, setPid] = useState("");
   const [qty, setQty] = useState("");
+  const [unitValue, setUnitValue] = useState("");
   const [condition, setCondition] = useState<"resalable" | "damaged">("resalable");
   const [party, setParty] = useState("");
-  const [reference, setReference] = useState("");
+  const [invoiceKey, setInvoiceKey] = useState("");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(todayDateInput());
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const requestId = useRef(newRequestId());
   const [padQty, setPadQty] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setType(defaultType);
+    requestId.current = newRequestId();
+    lock.current = false;
+    setBusy(false);
+    setType(initialKind);
     setPid(productId ? String(productId) : "");
     setQty("");
+    setUnitValue("");
     setCondition("resalable");
     setParty("");
-    setReference("");
+    setInvoiceKey("");
     setNote("");
     setDate(todayDateInput());
   }, [open, productId]);
 
+  // Original invoices a return can be linked to (recent first, bounded).
+  const sales = useLiveQuery(
+    () => (open && type === "customer_return" ? db.sales.orderBy("date").reverse().limit(300).toArray() : Promise.resolve([])),
+    [open, type],
+  ) || [];
+  const purchaseRows = useLiveQuery(
+    () => (open && type === "supplier_return" ? db.purchases.orderBy("date").reverse().limit(600).toArray() : Promise.resolve([])),
+    [open, type],
+  ) || [];
+  const purchaseGroups = useMemo(() => {
+    const m = new Map<string, { label: string; ids: number[]; productIds: number[] }>();
+    for (const r of purchaseRows) {
+      const k = r.groupId != null ? `g${r.groupId}` : `r${r.id}`;
+      const g = m.get(k) || { label: r.invoiceNumber || `#${r.id}`, ids: [], productIds: [] };
+      g.ids.push(r.id!); g.productIds.push(r.productId); m.set(k, g);
+    }
+    return m;
+  }, [purchaseRows]);
+  const invoiceOptions = type === "customer_return"
+    ? sales.map((x) => ({ value: `s${x.id}`, label: `${x.invoiceNumber || `#${x.id}`}${x.customerName ? ` — ${x.customerName}` : ""}` }))
+    : type === "supplier_return"
+      ? [...purchaseGroups.entries()].map(([k, g]) => ({ value: k, label: g.label }))
+      : [];
+  const linkedSale = invoiceKey.startsWith("s") ? sales.find((x) => `s${x.id}` === invoiceKey) : undefined;
+  const linkedPurchase = purchaseGroups.get(invoiceKey);
+
   const product = options.find((o) => o.value === pid)?.product;
   const isCount = type === "adjustment" || type === "inventory";
+  const withPrice = type === "customer_return" || type === "supplier_return";
   const value = parseFloat(qty) || 0;
+  const typeLabel = (k: string) => t(OP_LABEL[k]);
 
   const submit = async () => {
-    if (!product) {
-      toast.error(t("productRequired"));
-      return;
-    }
-    if (!isCount && value <= 0) {
-      toast.error(t("qtyRequired"));
-      return;
-    }
-    if (isCount && (qty.trim() === "" || value < 0)) {
-      toast.error(t("qtyRequired"));
-      return;
-    }
+    if (!product) { toast.error(t("productRequired")); return; }
+    if (!isCount && value <= 0) { toast.error(t("qtyRequired")); return; }
+    if (isCount && (qty.trim() === "" || value < 0)) { toast.error(t("qtyRequired")); return; }
+    const takesOut = ["supplier_return", "damaged", "expired", "lost", "manual_out"].includes(type);
+    if (takesOut && value > product.stock) { toast.error(t("insufficient", { stock: product.stock })); return; }
+    if (lock.current) return;
+    lock.current = true;
     setBusy(true);
-    const actor = await movementActor();
     try {
-      await db.transaction("rw", db.products, db.movements, async () => {
-        const fresh = (await db.products.get(product.id!)) as Product;
-        if (!fresh) throw new Error(t("productRequired"));
-        const base = {
-          ...actor,
-          product: fresh,
-          type,
-          date: dateToTs(date),
-          refType: "stock" as const,
-          reference: reference.trim() || undefined,
-          partyName: party.trim() || undefined,
-          note: note.trim() || undefined,
-        };
-        if (isCount) {
-          const target = Math.max(0, value);
-          await writeMovement({
-            ...base,
-            setTo: target,
-            quantity: Math.abs(target - fresh.stock),
-            note: [note.trim(), `${fresh.stock} → ${target}`].filter(Boolean).join(" — "),
-          });
-        } else if (type === "customer_return" && condition === "damaged") {
-          // Returned but unusable: recorded, never added to available stock.
-          await writeMovement({
-            ...base,
-            quantity: value,
-            delta: 0,
-            note: [note.trim(), t("damagedReturn")].filter(Boolean).join(" — "),
-          });
-        } else {
-          if (value > fresh.stock && type !== "customer_return") {
-            throw new Error(t("insufficient", { stock: fresh.stock }));
-          }
-          await writeMovement({ ...base, quantity: value });
-        }
+      const { doc } = await recordStockOperation({
+        requestId: requestId.current,
+        kind: type,
+        date: dateToTs(date),
+        lines: [{
+          productId: product.id!,
+          quantity: value,
+          setTo: isCount ? value : undefined,
+          unitValue: unitValue.trim() !== "" ? parseFloat(unitValue) || 0 : undefined,
+          condition: type === "customer_return" ? condition : undefined,
+        }],
+        reason: typeLabel(type),
+        note: note.trim() || undefined,
+        party: party.trim() ? { type: type === "supplier_return" ? "supplier" : "customer", name: party.trim() } : undefined,
+        ref: linkedSale ? { type: "sale", id: linkedSale.id! } : linkedPurchase ? { type: "purchase", ids: linkedPurchase.ids } : undefined,
       });
-      await logActivity("stock_operation", `${product.name}: ${type} ${isCount ? `→ ${value}` : value}`);
-      toast.success(t("opRecorded"));
+      toast.success(t("opRecorded"), settings ? { action: { label: t("viewDoc"), onClick: () => previewStockDoc(doc as StockDoc, settings, docTypeOf(settings.invoiceFormat || "a4")) } } : undefined);
       onOpenChange(false);
       onDone?.();
     } catch (err: any) {
+      lock.current = false;
       toast.error(err?.message || t("qtyRequired"));
     } finally {
       setBusy(false);
@@ -617,11 +600,11 @@ export function StockOperationDialog({
           )}
           <div>
             <Label>{t("movementType")}</Label>
-            <Select value={type} onValueChange={(v) => setType(v as MovementType)}>
+            <Select value={type} onValueChange={(v) => { setType(v as StockDocKind); setInvoiceKey(""); }}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {[...OPERATION_TYPES, "adjustment", "inventory"].map((op) => (
-                  <SelectItem key={op} value={op}>{t(OP_LABEL[op])}</SelectItem>
+                {OP_KINDS.map((op) => (
+                  <SelectItem key={op} value={op}>{typeLabel(op)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -642,17 +625,24 @@ export function StockOperationDialog({
               </p>
             )}
           </div>
+          {withPrice && (
+            <div className="sm:col-span-2">
+              <Label>{t("linkedInvoice")}</Label>
+              <SearchableSelect
+                value={invoiceKey}
+                onChange={setInvoiceKey}
+                options={invoiceOptions}
+                placeholder={t("noLinkedInvoice")}
+                searchPlaceholder={t("linkedInvoice")}
+                emptyLabel={t("noLinkedInvoice")}
+              />
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label>{isCount ? t("countedQty") : t("qtyLabel")}</Label>
               <div className="relative">
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  value={qty}
-                  onChange={(e) => setQty(e.target.value)}
-                  className="pe-10"
-                />
+                <Input type="number" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} className="pe-10" />
                 <button
                   type="button"
                   onClick={() => setPadQty(true)}
@@ -668,6 +658,12 @@ export function StockOperationDialog({
               <DateInput value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
+          {withPrice && (
+            <div>
+              <Label>{t("unitValueLabel")}</Label>
+              <Input type="number" inputMode="decimal" value={unitValue} onChange={(e) => setUnitValue(e.target.value)} />
+            </div>
+          )}
           {type === "customer_return" && (
             <div>
               <Label>{t("conditionLabel")}</Label>
@@ -689,15 +685,9 @@ export function StockOperationDialog({
               </div>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <Label>{t("partyLabel")}</Label>
-              <Input value={party} onChange={(e) => setParty(e.target.value)} />
-            </div>
-            <div>
-              <Label>{t("referenceLabel")}</Label>
-              <Input value={reference} onChange={(e) => setReference(e.target.value)} />
-            </div>
+          <div>
+            <Label>{t("partyLabel")}</Label>
+            <Input value={linkedSale?.customerName || party} onChange={(e) => setParty(e.target.value)} disabled={!!linkedSale} />
           </div>
           <div>
             <Label>{t("notesLabel")}</Label>

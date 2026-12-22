@@ -9,6 +9,8 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 import SplashGate from "@/components/SplashGate";
 import InvoicePreviewHost from "@/components/InvoicePreviewHost";
 import { LicenseGate } from "@/components/LicenseUI";
+import { installNavGuard } from "@/lib/nav-guard";
+import { useEffect } from "react";
 import appCss from "@/index.css?url";
 
 export const Route = createRootRoute({
@@ -53,6 +55,7 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
+  useEffect(() => installNavGuard(), []);
   return (
     <ThemeProvider>
       <LanguageProvider>

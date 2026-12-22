@@ -8,7 +8,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Receipt, FileText, ScrollText, Printer, MessageCircle, Download, Share2, FileDown } from "lucide-react";
 import type { DocType } from "@/lib/invoice";
-import { requestDownloadNext } from "@/lib/invoice-preview";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export type ShareMode = "pdf" | "whatsapp-text";
@@ -56,7 +55,7 @@ export default function DocActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          <DocTypeItems onPick={(d) => { requestDownloadNext(); onOpen(d); }} />
+          <DocTypeItems onPick={(d) => onOpen(d)} />
         </DropdownMenuContent>
       </DropdownMenu>
 

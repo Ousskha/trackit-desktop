@@ -20,7 +20,7 @@ export const links = {
   product: (id: number) => `/products?open=${id}`,
   expense: (id: number) => `/expenses?open=${id}`,
   loan: () => `/debts?tab=loans`,
-  stockDoc: (number: string) => `/stock?tab=movements&q=${encodeURIComponent(number)}`,
+  stockDoc: (number: string) => `/stock?tab=documents&open=${encodeURIComponent(number)}`,
 };
 
 /** Group key of a purchase invoice, identical to the one the History page builds. */

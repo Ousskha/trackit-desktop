@@ -1,8 +1,11 @@
 import { ErrorComponent, Link, rootRouteId, useMatch, useRouter } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { logAppError } from "@/lib/nav-guard";
 import { Button } from "@/components/ui/button";
 
 export function DefaultCatchBoundary({ error }) {
   const router = useRouter();
+  useEffect(() => { logAppError("route-error", error?.message || String(error)); }, [error]);
   const isRoot = useMatch({ strict: false, select: (state) => state.id === rootRouteId });
 
   return (
