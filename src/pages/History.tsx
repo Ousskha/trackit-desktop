@@ -1,11 +1,11 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "@/lib/router";
 import { db, ensureSettings, type PaymentMethod, type Sale } from "@/lib/db";
 import { fmtMoney } from "@/lib/format";
 import { localeOf, type Lang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, Pencil, Plus, ShoppingCart, Truck } from "lucide-react";
+import { ChevronDown, Pencil, Plus, ShoppingCart, Truck, X } from "lucide-react";
 import {
   printSaleDoc,
   saleDocPayload,
@@ -66,10 +66,10 @@ const METHOD_LABEL: Record<PaymentMethod, string> = {
 };
 
 /** Memoized sale history row - only re-renders when its own props change. */
-const SaleHistoryRow = memo(function SaleHistoryRow({ sale }: { sale: Sale }) {
+const SaleHistoryRow = memo(function SaleHistoryRow({ sale, autoOpen }: { sale: Sale; autoOpen?: boolean }) {
   const { t, lang } = useT(dict);
   const nav = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!autoOpen);
 
   const openDoc = async (docType: DocType) => {
     const s = await ensureSettings();
@@ -142,10 +142,10 @@ const SaleHistoryRow = memo(function SaleHistoryRow({ sale }: { sale: Sale }) {
   prev.sale.items === next.sale.items);
 
 /** Memoized purchase history row. */
-const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group }: { group: PurchaseGroup }) {
+const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }: { group: PurchaseGroup; autoOpen?: boolean }) {
   const { t, lang } = useT(dict);
   const nav = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!autoOpen);
 
   const openDoc = async (docType: DocType) => {
     const s = await ensureSettings();
@@ -306,6 +306,12 @@ export default function History() {
   const { t: tf } = useT(filtersDict);
   const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>(params.get("tab") === "purchases" ? "purchases" : "sales");
+  // Deep link (?open=sale-12 / ?open=g1710…): show exactly that invoice, already opened.
+  const focus = params.get("open");
+  useEffect(() => {
+    const tb = params.get("tab");
+    if (tb === "purchases" || tb === "sales") setTab(tb);
+  }, [params]);
 
   const [q, setQ] = useState("");
   const debouncedQ = useDebouncedValue(q, 100);
@@ -434,7 +440,14 @@ export default function History() {
     setSort("newest");
   };
 
-  const rows = tab === "sales" ? shownSales : shownPurchases;
+  const rows = focus
+    ? tab === "sales"
+      ? sales.filter((x) => `sale-${x.id}` === focus)
+      : purchaseGroups.filter((g) => g.groupKey === focus)
+    : tab === "sales"
+      ? shownSales
+      : shownPurchases;
+  const clearFocus = () => nav(`/history?tab=${tab}`, { replace: true });
   const { pageItems, page, totalPages, hasNext, hasPrev, next, prev } = usePagination(rows, 50);
   const total = pageItems.reduce((a, r) => a + r.total, 0);
   const paid = pageItems.reduce((a, r) => a + r.paid, 0);
@@ -452,9 +465,18 @@ export default function History() {
         }
       />
 
+      {focus && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
+          <span>{rows.length ? (tab === "sales" ? t("salesTab") : t("purchasesTab")) : t(tab === "sales" ? "noSalesTitle" : "noPurchasesTitle")}</span>
+          <Button variant="secondary" size="sm" onClick={clearFocus}>
+            <X className="w-3.5 h-3.5" /> {tf("allOption")}
+          </Button>
+        </div>
+      )}
+
       <Segmented
         value={tab}
-        onChange={(v) => setTab(v as Tab)}
+        onChange={(v) => { if (focus) nav(`/history?tab=${v}`, { replace: true }); setTab(v as Tab); }}
         options={[
           { value: "sales", label: t("salesTab"), icon: ShoppingCart },
           { value: "purchases", label: t("purchasesTab"), icon: Truck },
@@ -560,8 +582,8 @@ export default function History() {
           <p className="text-[11px] text-muted-foreground">{t("results", { count: pageItems.length })}</p>
           <div className="surface divide-y divide-border overflow-hidden">
             {tab === "sales"
-              ? pageItems.map((s) => <SaleHistoryRow key={s.id} sale={s} />)
-              : pageItems.map((g) => <PurchaseHistoryRow key={g.groupKey} group={g} />)}
+              ? pageItems.map((s) => <SaleHistoryRow key={s.id} sale={s} autoOpen={!!focus} />)
+              : pageItems.map((g) => <PurchaseHistoryRow key={g.groupKey} group={g} autoOpen={!!focus} />)}
           </div>
           {totalPages > 1 && (
             <div className="flex justify-center gap-2 mt-4">

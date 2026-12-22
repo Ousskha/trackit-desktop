@@ -899,3 +899,6 @@ export function debtDocPayload(d: DebtDocData, s: Settings, docType: DocType): I
 export function printDebtDoc(d: DebtDocData, s: Settings, docType: DocType) {
   showInvoicePreview(debtDocPayload(d, s, docType));
 }
+
+/** Building blocks for documents defined outside this file (stock documents). */
+export { docPayload as buildDocPayload, langOf as docLangOf, fdate as docFdate, fmoney as docFmoney, esc as docEsc, DEFAULT_LOGO as DOC_DEFAULT_LOGO, DEFAULT_NAME as DOC_DEFAULT_NAME };

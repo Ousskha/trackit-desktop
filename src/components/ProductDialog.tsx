@@ -167,12 +167,12 @@ export default function ProductDialog({
     if (product?.id) {
       await db.products.update(product.id, data);
       saved = (await db.products.get(product.id))!;
-      await logActivity("product_edit", data.name);
+      await logActivity("product_edit", data.name, { type: "product", id: saved.id! });
       toast.success(t("updated"));
     } else {
       const id = await db.products.add({ ...data, stock: 0, createdAt: Date.now() });
       saved = (await db.products.get(id))!;
-      await logActivity("product_add", data.name);
+      await logActivity("product_add", data.name, { type: "product", id });
       toast.success(t("added"));
     }
     onOpenChange(false);

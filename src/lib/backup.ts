@@ -22,10 +22,10 @@ const TABLES = [
  * does not contain them (older files) leaves the existing rows untouched, so
  * restoring an old file never wipes expenses / loans / stock history.
  */
-const OPTIONAL_TABLES = ["expenses", "loans", "loanRepayments", "movements"] as const;
+const OPTIONAL_TABLES = ["expenses", "loans", "loanRepayments", "movements", "stockDocs"] as const;
 
 /** Current backup format version. Increment when the format changes. */
-export const BACKUP_VERSION = 6;
+export const BACKUP_VERSION = 7;
 
 /**
  * Validate a parsed backup payload BEFORE touching the database.

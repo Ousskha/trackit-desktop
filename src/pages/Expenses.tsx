@@ -40,6 +40,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useNavigate } from "@/lib/router";
+import { useOpenParam } from "@/hooks/use-open-param";
 import { toast } from "sonner";
 import SearchBar from "@/components/SearchBar";
 import { useT } from "@/hooks/use-t";
@@ -130,6 +131,15 @@ export default function Expenses() {
     () => filtered.reduce((a, e) => a + e.amount, 0),
     [filtered],
   );
+
+  // Deep link: ?open=<expense id> opens that expense directly.
+  const { target: openTarget, done: openDone } = useOpenParam();
+  useEffect(() => {
+    if (!openTarget || !allExpenses) return;
+    const ex = allExpenses.find((e) => e.id === Number(openTarget));
+    if (ex) { setEditing(ex); setDialogOpen(true); }
+    openDone();
+  }, [openTarget, allExpenses]);
 
   const openAdd = () => {
     setEditing(null);

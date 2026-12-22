@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { confirmAction } from "@/lib/platform";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
+import { useOpenParam } from "@/hooks/use-open-param";
 import { db, type Customer } from "@/lib/db";
 import { fmtMoney, fmtDate } from "@/lib/format";
 import { debtStatusOf, outstandingFirst, purchasesToDebts, saleToDebt, type Debt } from "@/lib/debts";
@@ -200,6 +201,15 @@ export default function Contacts({ type }: Props) {
 
   // Derived from live data so the profile's balances refresh after a payment.
   const profile = useMemo(() => (data || []).find((c) => c.id === profileId) || null, [data, profileId]);
+
+  // Deep link: ?open=<contact id> opens that contact's profile directly.
+  const { target: openTarget, done: openDone } = useOpenParam();
+  useEffect(() => {
+    if (!openTarget || !data) return;
+    const id = Number(openTarget);
+    if (data.some((c) => c.id === id)) setProfileId(id);
+    openDone();
+  }, [openTarget, data]);
 
   return (
     <div className="space-y-5">

@@ -1,3 +1,4 @@
+import { links } from "@/lib/deeplink";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "@/lib/router";
 import { useState } from "react";
@@ -72,7 +73,7 @@ export default function Dashboard() {
         sub: s.invoiceNumber,
         amount: s.total,
         credit: remaining > 0.001,
-        href: "/sales",
+        href: links.sale(s.id!),
       });
     }
     const purchaseMap = new Map<string, LogEntry>();
@@ -92,7 +93,7 @@ export default function Dashboard() {
           sub: p.invoiceNumber,
           amount: p.total,
           credit: p.total - p.paid > 0.001,
-          href: "/purchases",
+          href: links.purchase(key.startsWith("s") ? key : `g${key}`),
         });
       }
     }
@@ -105,7 +106,7 @@ export default function Dashboard() {
         title: pay.type === "customer" ? t("collectDebt") : t("payDebt"),
         sub: pay.partyName || pay.refInvoiceNumber,
         amount: pay.amount,
-        href: "/debts",
+        href: links.payment(pay.id!, pay.type),
       });
     }
     for (const ex of todayExpenses) {
@@ -116,7 +117,7 @@ export default function Dashboard() {
         title: ex.description || t("newExpense"),
         sub: ex.category,
         amount: ex.amount,
-        href: "/expenses",
+        href: links.expense(ex.id!),
       });
     }
     log.sort((a, b) => b.date - a.date);

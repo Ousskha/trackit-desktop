@@ -576,7 +576,7 @@ export function NewSale() {
 
     toast.success(t("saleRecorded", { invoiceNumber }));
     beep("success");
-    await logActivity("sale_create", `${invoiceNumber} — ${total.toFixed(2)}`);
+    await logActivity("sale_create", `${invoiceNumber} — ${total.toFixed(2)}`, { type: "sale", id: saleId });
 
     if (printAfter) {
       const sale = await db.sales.get(saleId);

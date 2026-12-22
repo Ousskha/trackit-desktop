@@ -490,7 +490,7 @@ export function NewPurchase() {
       return;
     }
     toast.success(t("purchaseRecorded", { invoiceNumber }));
-    await logActivity("purchase_create", `${invoiceNumber} — ${computed.length} — ${total.toFixed(2)}`);
+    await logActivity("purchase_create", `${invoiceNumber} — ${computed.length} — ${total.toFixed(2)}`, { type: "purchase", id: `g${groupId}` });
     if (printAfter) {
       const s = await ensureSettings();
       const supplierName = suppliers.find((supplier) => supplier.id === (supplierId ? Number(supplierId) : undefined))?.name || "—";

@@ -87,7 +87,7 @@ export default function ContactDialog({
     } else {
       saved = await db.suppliers.get(await db.suppliers.add(data));
     }
-    await logActivity(contact ? "contact_edit" : "contact_add", `${type}: ${data.name}`);
+    await logActivity(contact ? "contact_edit" : "contact_add", `${type}: ${data.name}`, saved?.id ? { type: type === "supplier" ? "supplier" : "customer", id: saved.id } : undefined);
     toast.success(t("saved"));
     onOpenChange(false);
     if (saved) onSaved?.(saved);

@@ -1,7 +1,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { confirmAction } from "@/lib/platform";
 import { useCategoryRows, useProducts, useSettings } from "@/lib/live-store";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
+import { useOpenParam } from "@/hooks/use-open-param";
 import { db, ensureSettings, lowStockLimit, type Category, type Product } from "@/lib/db";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { fileToProductImage } from "@/lib/image";
@@ -225,6 +226,16 @@ export default function Products({
   const categories = useLiveQuery(() => db.categories.orderBy("name").toArray(), []) || [];
   const settings = useSettings();
 
+  // Deep link: ?open=<product id> opens that product's editor directly.
+  const { target: openTarget, done: openDone } = useOpenParam();
+  const [focusProduct, setFocusProduct] = useState<Product | null>(null);
+  useEffect(() => {
+    if (!openTarget || !allProducts) return;
+    const p = allProducts.find((x) => x.id === Number(openTarget));
+    if (p) setFocusProduct(p);
+    openDone();
+  }, [openTarget, allProducts]);
+
   const products = useMemo(() => {
     const term = debouncedQ.trim().toLowerCase();
     const sellPrice = (p: Product) => (p.lastPurchasePrice || 0) + (p.marginNormal || 0);
@@ -406,6 +417,10 @@ export default function Products({
             </FilterChip>
           ))}
         </div>
+      )}
+
+      {focusProduct && (
+        <ProductDialog open onOpenChange={(o: boolean) => !o && setFocusProduct(null)} product={focusProduct} />
       )}
 
       {tab === "products" ? (

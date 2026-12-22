@@ -1,4 +1,4 @@
-import { db } from "./db";
+import { db, type ActivityRefType } from "./db";
 import { currentUser } from "./auth";
 import type { Lang } from "./i18n";
 
@@ -141,12 +141,18 @@ export function labelForAction(a: string, lang: Lang = "ar"): string {
   return ACTION_LABELS[lang]?.[a] || ACTION_LABELS.ar[a] || a;
 }
 
-export async function logActivity(action: ActivityAction, details?: string) {
+export async function logActivity(
+  action: ActivityAction,
+  details?: string,
+  ref?: { type: ActivityRefType; id: number | string },
+) {
   try {
     const u = await currentUser();
     await db.activity.add({
       action,
       details,
+      refType: ref?.type,
+      refId: ref?.id,
       userId: u?.id,
       userName: u?.name || "غير معروف",
       date: Date.now(),

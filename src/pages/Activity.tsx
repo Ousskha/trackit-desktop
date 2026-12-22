@@ -3,6 +3,8 @@ import { confirmAction } from "@/lib/platform";
 import { useMemo, useState } from "react";
 import { db } from "@/lib/db";
 import { labelForAction } from "@/lib/activity";
+import { resolveActivityHref } from "@/lib/deeplink";
+import { useNavigate } from "@/lib/router";
 import DateRangeFilter, {
   emptyRange,
   inDateRange,
@@ -24,6 +26,11 @@ import { usePagination, useDebouncedValue } from "@/lib/performance";
 export default function ActivityPage() {
   const { t, lang } = useT(dict);
   const rows = useLiveQuery(() => db.activity.orderBy("date").reverse().limit(2000).toArray(), []);
+  const nav = useNavigate();
+  const openEntry = async (r: Parameters<typeof resolveActivityHref>[0]) => {
+    const href = await resolveActivityHref(r);
+    if (href) nav(href);
+  };
   const [q, setQ] = useState("");
   const debouncedQ = useDebouncedValue(q, 100);
   const [range, setRange] = useState<DateRangeValue>(emptyRange());
@@ -90,7 +97,7 @@ export default function ActivityPage() {
             </div>
             <div className="divide-y divide-border">
               {pageItems.map((r) => (
-                <div key={r.id} className="grid grid-cols-1 md:grid-cols-[1fr_180px_180px] gap-2 md:gap-3 items-center px-4 py-3 hover:bg-secondary/40 transition-colors">
+                <div key={r.id} onClick={() => openEntry(r)} className="grid grid-cols-1 md:grid-cols-[1fr_180px_180px] gap-2 md:gap-3 items-center px-4 py-3 hover:bg-secondary/40 transition-colors cursor-pointer">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-8 h-8 rounded-full bg-secondary text-muted-foreground flex items-center justify-center shrink-0">
                       <ActivityIcon className="w-3.5 h-3.5" />

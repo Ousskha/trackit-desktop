@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useProducts, useSettings } from "@/lib/live-store";
 import { memo, useMemo, useState } from "react";
-import { useNavigate } from "@/lib/router";
+import { useNavigate, useSearchParams } from "@/lib/router";
 import { db, ensureSettings, lowStockLimit, type MovementType, type Product, type StockMovement } from "@/lib/db";
 import { fmtMoney, fmtQty, fmtDate } from "@/lib/format";
 import SearchBar from "@/components/SearchBar";
@@ -203,7 +203,8 @@ function MovementRow({ movement }: { movement: StockMovement }) {
 export default function Stock({ embedded = false }: { embedded?: boolean }) {
   const nav = useNavigate();
   const { t } = useT(dict);
-  const [tab, setTab] = useState<Tab>("levels");
+  const [urlParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(urlParams.get("tab") === "movements" ? "movements" : "levels");
   const [q, setQ] = useState("");
   const debouncedQ = useDebouncedValue(q, 100);
   const [filter, setFilter] = useState<Filter>("all");
@@ -216,7 +217,7 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
   const [reportsOpen, setReportsOpen] = useState(false);
 
   // movement filters
-  const [mq, setMq] = useState("");
+  const [mq, setMq] = useState(urlParams.get("q") || "");
   const debouncedMq = useDebouncedValue(mq, 100);
   const [range, setRange] = useState<DateRangeValue>(emptyRange());
   const [mType, setMType] = useState<MovementFilter>("all");

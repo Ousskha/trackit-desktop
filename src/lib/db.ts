@@ -112,6 +112,10 @@ export interface Payment {
   balanceAfter?: number;
   /** How the debt was settled: cash, cheque, or bank transfer. */
   paymentMethod?: PaymentMethod;
+  /** "return_credit" = a return applied against the debt (no cash moved). Default: a real payment. */
+  kind?: "payment" | "return_credit";
+  /** Stock document that produced this credit (e.g. SD-000001). */
+  docNumber?: string;
 }
 
 
@@ -210,12 +214,83 @@ export interface StockMovement {
   userId?: number;
   userName?: string;
   note?: string;
+  /** Stock document (StockDoc) this movement belongs to. */
+  docId?: number;
+  docNumber?: string;
 }
+
+/** One product line of a stock document. */
+export interface StockDocItem {
+  productId: number;
+  productName: string;
+  unit?: string;
+  quantity: number;
+  /** Unit value (selling price for customer returns, cost for supplier returns / losses). */
+  unitValue: number;
+  lineTotal: number;
+  /** Customer returns: was the item put back on sale? */
+  condition?: "resalable" | "damaged";
+  stockBefore: number;
+  stockAfter: number;
+}
+
+export type StockDocKind =
+  | "purchase"
+  | "customer_return"
+  | "supplier_return"
+  | "damaged"
+  | "expired"
+  | "lost"
+  | "adjustment"
+  | "inventory"
+  | "manual_in"
+  | "manual_out"
+  | "exchange";
+
+/**
+ * Permanent document of a stock operation. Never edited after creation:
+ * corrections are new documents that reference the old one.
+ */
+export interface StockDoc {
+  id?: number;
+  /** Sequential, e.g. SD-000001. Unique. */
+  number: string;
+  kind: StockDocKind;
+  date: number;
+  createdAt: number;
+  /** Idempotency key: a second submission with the same key is rejected. Unique. */
+  requestId?: string;
+  items: StockDocItem[];
+  reason?: string;
+  note?: string;
+  partyType?: "customer" | "supplier";
+  partyId?: number;
+  partyName?: string;
+  /** Original sale / purchase invoice this document relates to. */
+  refType?: "sale" | "purchase";
+  refId?: number;
+  refNumber?: string;
+  /** Financial value of the document. */
+  total: number;
+  /** Part of `total` credited against the party's open invoice. */
+  appliedToDebt?: number;
+  /** Part of `total` owed back in cash (customer) / expected from supplier. */
+  cashSettlement?: number;
+  /** Replaced document, when this one corrects an earlier one. */
+  correctsDocId?: number;
+  userId?: number;
+  userName?: string;
+}
+
+export type ActivityRefType = "sale" | "purchase" | "payment" | "customer" | "supplier" | "product" | "expense" | "loan" | "stockdoc";
 
 export interface ActivityEntry {
   id?: number;
   action: string;
   details?: string;
+  /** The exact record this entry is about — lets the log open it directly. */
+  refType?: ActivityRefType;
+  refId?: number | string;
   userId?: number;
   userName?: string;
   date: number;
@@ -246,6 +321,7 @@ export interface Settings {
   paymentSeq?: number;
   loanSeq?: number;
   loanPaySeq?: number;
+  stockDocSeq?: number;
 }
 
 
@@ -264,6 +340,7 @@ class AppDB extends Dexie {
   settings!: Table<Settings, number>;
   activity!: Table<ActivityEntry, number>;
   movements!: Table<StockMovement, number>;
+  stockDocs!: Table<StockDoc, number>;
 
   constructor() {
     super("DistribDB");
@@ -363,6 +440,11 @@ class AppDB extends Dexie {
       await tx.table("products").toCollection().modify((p: any) => {
         if (!p.size) p.size = "medium";
       });
+    });
+    // v18: permanent stock documents (additive — no existing row is changed).
+    this.version(18).stores({
+      stockDocs: "++id, &number, kind, date, refId, &requestId",
+      movements: "++id, productId, type, date, refId, reference, docId",
     });
   }
 

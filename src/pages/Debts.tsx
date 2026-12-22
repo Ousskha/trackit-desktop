@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "@/lib/router";
 import { db } from "@/lib/db";
 import { fmtMoney } from "@/lib/format";
@@ -8,6 +8,7 @@ import { Wallet, FileText } from "lucide-react";
 import { debtStatusOf, purchasesToDebts, saleToDebt, type Debt } from "@/lib/debts";
 import DebtPaymentDialog from "@/components/debts/DebtPaymentDialog";
 import DebtDetailsDialog from "@/components/debts/DebtDetailsDialog";
+import { useOpenParam } from "@/hooks/use-open-param";
 import SearchBar from "@/components/SearchBar";
 import { useT } from "@/hooks/use-t";
 import PageHeader from "@/components/ui/page-header";
@@ -123,6 +124,27 @@ export default function Debts() {
     return { customerDebts, supplierDebts };
   });
 
+  // Deep link: ?open=pay-7 / sale-12 / g1710… opens that invoice's details (with its receipts).
+  const { target, done } = useOpenParam();
+  const [focusDebt, setFocusDebt] = useState<Debt | null>(null);
+  useEffect(() => {
+    if (!target || !data) return;
+    let cancelled = false;
+    (async () => {
+      let found: Debt | undefined;
+      if (target.startsWith("pay-")) {
+        const pay = await db.payments.get(Number(target.slice(4)));
+        if (pay?.refType === "sale") found = data.customerDebts.find((d) => d.ids[0] === pay.refId);
+        else if (pay?.refType === "purchase") found = data.supplierDebts.find((d) => d.ids.includes(pay.refId));
+      } else if (target.startsWith("sale-")) found = data.customerDebts.find((d) => d.key === target);
+      else found = data.supplierDebts.find((d) => d.key === `purchase-${target}`);
+      if (cancelled) return;
+      if (found) setFocusDebt(found);
+      done();
+    })();
+    return () => { cancelled = true; };
+  }, [target, data]);
+
   const base =
     (tab === "customers" ? data?.customerDebts : tab === "suppliers" ? data?.supplierDebts : []) || [];
 
@@ -166,6 +188,7 @@ export default function Debts() {
   return (
     <div className="space-y-5">
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <DebtDetailsDialog open={!!focusDebt} onOpenChange={(o: boolean) => !o && setFocusDebt(null)} debt={focusDebt} />
 
       <Segmented
         value={tab}
