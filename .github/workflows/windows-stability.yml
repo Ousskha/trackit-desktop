@@ -1,0 +1,41 @@
+# Runs the app (web bundle, dev server) in Microsoft Edge on a real Windows runner and executes the
+# stability / stock / deep-link / churn E2E suites. Edge = the same Chromium engine as WebView2, but this
+# is NOT the installed Tauri app: it proves the code behaves on Windows + Edge, not the installer.
+name: windows-stability
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      TRACKIT_BUILD_KIND: unlicensed-test
+      BASE: http://localhost:5199
+      PW_CHANNEL: msedge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - name: Start dev server
+        shell: bash
+        run: |
+          nohup npx vite dev --port 5199 > vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5199/ >/dev/null && break; sleep 2; done
+          curl -sf http://localhost:5199/ >/dev/null || (cat vite.log; exit 1)
+      - name: Deep links
+        shell: bash
+        run: node e2e/deeplink.e2e.cjs
+      - name: Stock operations
+        shell: bash
+        run: node e2e/stock.e2e.cjs
+      - name: Concurrent operations + navigation
+        shell: bash
+        run: node e2e/churn.e2e.cjs
+      - name: Stability (repeated navigation, fault injection)
+        shell: bash
+        env: { ROUNDS: "5" }
+        run: node e2e/stability.e2e.cjs

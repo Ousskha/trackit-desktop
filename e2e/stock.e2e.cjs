@@ -4,7 +4,7 @@ const BASE = process.env.BASE || "http://localhost:5199";
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? "PASS " : "FAIL ") + m); };
 (async () => {
-  const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  const b = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined }); const page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   const errs = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.goto(BASE + "/");
   await page.evaluate(async () => {

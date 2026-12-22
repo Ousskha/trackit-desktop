@@ -9,6 +9,7 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 import SplashGate from "@/components/SplashGate";
 import InvoicePreviewHost from "@/components/InvoicePreviewHost";
 import { LicenseGate } from "@/components/LicenseUI";
+import AppErrorBoundary from "@/components/AppErrorBoundary";
 import { installNavGuard } from "@/lib/nav-guard";
 import { useEffect } from "react";
 import appCss from "@/index.css?url";
@@ -60,12 +61,14 @@ function RootComponent() {
     <ThemeProvider>
       <LanguageProvider>
         <TooltipProvider>
-          <LicenseGate>
-            <Outlet />
-          </LicenseGate>
+          <AppErrorBoundary label="root">
+            <LicenseGate>
+              <Outlet />
+            </LicenseGate>
+          </AppErrorBoundary>
           <Toaster />
           <SonnerToaster />
-          <InvoicePreviewHost />
+          <AppErrorBoundary label="preview" compact><InvoicePreviewHost /></AppErrorBoundary>
           <SplashGate />
         </TooltipProvider>
       </LanguageProvider>

@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate, useLocation } from "@/lib/router";
 import { useSettings } from "@/lib/live-store";
 import { Suspense, useEffect, useState } from "react";
+import AppErrorBoundary from "@/components/AppErrorBoundary";
 import { toast } from "sonner";
 import { flushSync } from "react-dom";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -284,10 +285,12 @@ export default function AppLayout() {
           {/* Suspense boundary for lazy-loaded route pages (Profits, History,
               Debts, Stock). Fallback is null so the previous page stays
               visible until the new chunk arrives — no flash, no blank. */}
-          <Suspense fallback={null}>
-            <LicenseBanner />
-            {hasFeature(lic, featureOfPath(location.pathname)) ? <Outlet /> : <FeatureLocked />}
-          </Suspense>
+          <AppErrorBoundary resetKey={location.pathname} label="page">
+            <Suspense fallback={<div className="flex justify-center py-24"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>}>
+              <LicenseBanner />
+              {hasFeature(lic, featureOfPath(location.pathname)) ? <Outlet /> : <FeatureLocked />}
+            </Suspense>
+          </AppErrorBoundary>
         </div>
       </main>
 

@@ -462,6 +462,26 @@ export function lowStockLimit(
 
 export const db = new AppDB();
 
+// Connection health. Without these, an upgrade that another window blocks, or a connection
+// the engine closes under memory pressure, leaves every page loading forever until restart.
+let reloading = false;
+if (typeof window !== "undefined") {
+  db.on("versionchange", () => {
+    // another tab/window wants to upgrade: release the connection, then reload on the new schema
+    reloading = true;
+    db.close();
+    setTimeout(() => location.reload(), 50);
+  });
+  db.on("blocked", () => console.warn("[db] upgrade blocked by another open window — close other Trackit windows"));
+  db.on("close", () => {
+    if (reloading) return;
+    // unexpected close: reopen (Dexie keeps queued operations failing until open succeeds)
+    let n = 0;
+    const retry = () => db.open().catch((e) => { console.error("[db] reopen failed", e?.name, e?.message); if (++n < 6) setTimeout(retry, 500 * n); });
+    setTimeout(retry, 100);
+  });
+}
+
 export async function ensureSettings(): Promise<Settings> {
   const existing = await db.settings.toArray();
   if (existing.length) {

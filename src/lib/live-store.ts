@@ -10,6 +10,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { liveQuery, type Subscription } from "dexie";
+import { logAppError } from "./nav-guard";
 import { db, type Category, type Product, type Settings } from "./db";
 
 function createLiveStore<T>(query: () => T | Promise<T>) {
@@ -18,14 +19,26 @@ function createLiveStore<T>(query: () => T | Promise<T>) {
   let stopTimer: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<() => void>();
 
+  let retries = 0;
   const start = () => {
     if (sub) return;
     sub = liveQuery(query).subscribe({
       next: (v) => {
+        retries = 0;
         value = v;
         listeners.forEach((l) => l());
       },
-      error: (e) => console.error("[live-store]", e?.name, e?.message),
+      error: (e) => {
+        // A failed query used to end the subscription for good (page stuck on stale/empty
+        // data until the app was restarted). Log it and re-subscribe with backoff.
+        console.error("[live-store]", e?.name, e?.message);
+        logAppError("live-store", `${e?.name}: ${e?.message}`);
+        sub = null;
+        if (listeners.size && retries < 8) {
+          const wait = Math.min(15_000, 300 * 2 ** retries++);
+          setTimeout(() => { if (listeners.size) start(); }, wait);
+        }
+      },
     });
   };
 
