@@ -1,5 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useProducts, useSettings } from "@/lib/live-store";
+import { useCategoryRows, useProducts, useSettings } from "@/lib/live-store";
+import FilterChip from "@/components/ui/filter-chip";
 import { useNavigate, useSearchParams } from "@/lib/router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { db, ensureSettings, lowStockLimit, type Product, type Sale, type SaleItem, type PaymentMethod } from "@/lib/db";
@@ -98,6 +99,8 @@ export function NewSale() {
   const settings = useSettings();
 
   const [search, setSearch] = useState("");
+  const categoryRows = useCategoryRows();
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const debouncedSearch = useDebounced(search, 100);
   const [customerId, setCustomerId] = useState("");
   const [customerOpen, setCustomerOpen] = useState(false);
@@ -267,9 +270,18 @@ export function NewSale() {
   const filtered = useMemo(() => {
     const term = debouncedSearch.trim().toLowerCase();
     let list = products;
+    if (activeCategory && activeCategory !== "__all__") list = list.filter((p) => (p.category || "").trim() === activeCategory);
     if (term) list = list.filter((p) => p.name.toLowerCase().includes(term) || (p.barcode || "").includes(term));
     return list;
-  }, [products, debouncedSearch]);
+  }, [products, debouncedSearch, activeCategory]);
+
+  // Categories = the Categories table + any category name used by a product (same as Purchases).
+  const categoryChips = useMemo(() => {
+    const counts = new Map<string, number>();
+    categoryRows.forEach((c) => { const n = c.name.trim(); if (n) counts.set(n, 0); });
+    products.forEach((p) => { const n = (p.category || "").trim(); if (n) counts.set(n, (counts.get(n) || 0) + 1); });
+    return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [products, categoryRows]);
 
   const cartQuantityByProduct = useMemo(() => {
     const quantities = new Map<number, number>();
@@ -636,6 +648,18 @@ export function NewSale() {
                 </div>
                 <TileSizeButton field="tileSize" />
               </div>
+              {categoryChips.length > 0 && (
+                <div className="flex gap-1.5 overflow-x-auto pb-1 mt-2">
+                  <FilterChip active={!activeCategory || activeCategory === "__all__"} onClick={() => setActiveCategory("__all__")}>
+                    {t("allProductsCategory")} · {products.length}
+                  </FilterChip>
+                  {categoryChips.map(([name, count]) => (
+                    <FilterChip key={name} active={activeCategory === name} onClick={() => setActiveCategory(name)}>
+                      {name} · {count}
+                    </FilterChip>
+                  ))}
+                </div>
+              )}
             </div>
             <ProductDialog
               open={productOpen}
@@ -774,13 +798,25 @@ export function NewSale() {
 
           <div className="border-t border-border p-3 space-y-2 shrink-0">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{t("subtotalLabel")}</span>
-              <span className="num">{fmtMoney(total)}</span>
+              <span>{t("itemsCountLabel")}</span>
+              <span className="num">{computed.length} · {computed.reduce((a, c) => a + c.quantity, 0)}</span>
             </div>
             <div className="flex items-center justify-between text-sm font-semibold">
               <span>{t("totalLabel")}</span>
               <span className="num">{fmtMoney(total)}</span>
             </div>
+            {computed.length > 0 && (
+              <>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{t("paid")}</span>
+                  <span className="num">{fmtMoney(effectivePaid)}</span>
+                </div>
+                <div className={`flex items-center justify-between text-xs font-medium ${total - effectivePaid > 0.001 ? "text-destructive" : "text-muted-foreground"}`}>
+                  <span>{t("remainingLabel")}</span>
+                  <span className="num">{fmtMoney(Math.max(0, total - effectivePaid))}</span>
+                </div>
+              </>
+            )}
 
             <div className="grid grid-cols-3 gap-1">
               {methods.map((m) => (
@@ -917,10 +953,10 @@ export const ProductTile = memo(function ProductTile({
   const pad = tileSize === "big" ? "p-2" : tileSize === "petit" ? "p-2" : "p-3";
   const nameCls =
     tileSize === "big"
-      ? "font-medium text-[13px] truncate leading-tight"
+      ? "font-medium text-[13px] line-clamp-2 leading-tight"
       : tileSize === "petit"
-      ? "font-medium text-xs truncate leading-tight"
-      : "font-medium text-sm truncate leading-tight";
+      ? "font-medium text-xs line-clamp-2 leading-tight"
+      : "font-medium text-sm line-clamp-2 leading-tight";
   const priceCls =
     tileSize === "big"
       ? "font-semibold text-sm mt-1 truncate"
@@ -1013,7 +1049,11 @@ function CartItem({
             <CatalogImage src={line.product.image} alt="" rounded="rounded-md" iconSize="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium leading-tight line-clamp-2">{line.product.name}</p>
+            <p className="text-xs font-medium leading-tight break-words">{line.product.name}</p>
+            <p className="text-[10px] text-muted-foreground leading-tight mt-0.5 truncate">
+              {line.product.unit ? `${line.product.unit} · ` : ""}{t("stockShort")}: {line.product.stock}
+              {" · "}{line.priceType === "manual" ? t("priceManual") : line.priceType === "wholesale" ? t("priceTypeWholesale") : line.priceType === "special" ? t("priceTypeSemiWholesale") : t("priceTypeInstallment")}
+            </p>
           </div>
         </div>
 

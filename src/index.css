@@ -316,3 +316,11 @@ input::-webkit-datetime-edit { color: hsl(var(--foreground)); }
 }
 [class*="backdrop-blur"], .glass-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 .animate-spin, .vf-splash-ring { animation: vf-spin 0.9s linear infinite !important; }
+
+/* room at the inline-end of text fields for the on-screen keyboard icon */
+input:not([type]):not([data-no-vk]),
+input[type="text"]:not([data-no-vk]),
+input[type="search"]:not([data-no-vk]),
+input[type="email"]:not([data-no-vk]),
+input[type="tel"]:not([data-no-vk]),
+textarea:not([data-no-vk]) { padding-inline-end: 2.4rem; }

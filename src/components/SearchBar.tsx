@@ -29,13 +29,13 @@ export default function SearchBar({
   const { lang } = useLanguage();
   return (
     <div className={cn("relative", className)}>
-      <Search className="absolute end-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+      <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
       <Input
         ref={inputRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder || SHORT_PLACEHOLDERS[lang] || "Search..."}
-        className="pe-10 h-11"
+        className="ps-10 pe-10 h-11"
       />
     </div>
   );

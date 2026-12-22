@@ -12,6 +12,7 @@ import { LicenseGate } from "@/components/LicenseUI";
 import AppErrorBoundary from "@/components/AppErrorBoundary";
 import { installNavGuard } from "@/lib/nav-guard";
 import { useEffect } from "react";
+import VirtualKeyboard from "@/components/VirtualKeyboard";
 import appCss from "@/index.css?url";
 
 export const Route = createRootRoute({
@@ -68,6 +69,7 @@ function RootComponent() {
           </AppErrorBoundary>
           <Toaster />
           <SonnerToaster />
+          <VirtualKeyboard />
           <AppErrorBoundary label="preview" compact><InvoicePreviewHost /></AppErrorBoundary>
           <SplashGate />
         </TooltipProvider>

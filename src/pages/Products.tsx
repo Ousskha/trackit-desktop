@@ -479,7 +479,7 @@ export function CatalogProductDialog({ children, product }: { children: React.Re
       <span className="contents" onClick={() => setOpen(true)}>
         {children}
       </span>
-      <ProductDialog open={open} onOpenChange={setOpen} product={product} />
+      {open && <ProductDialog open={open} onOpenChange={setOpen} product={product} />}
     </>
   );
 }

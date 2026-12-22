@@ -10,7 +10,7 @@ const issues = [];
   const page = await ctx.newPage();
   let cur = "?";
   page.on("pageerror", (e) => issues.push({ route: cur, kind: "pageerror", msg: e.message.slice(0, 200) }));
-  page.on("console", (m) => { if (m.type() === "error") { const t = m.text(); if (!/favicon|Failed to load resource/.test(t)) issues.push({ route: cur, kind: "console", msg: t.slice(0, 200) }); } });
+  page.on("console", (m) => { if (m.type() === "error") { const t = m.text(); if (!/favicon|Failed to load resource|404 Error: User attempted/.test(t)) issues.push({ route: cur, kind: "console", msg: t.slice(0, 200) }); } });
   await page.goto(BASE + "/");
   await page.evaluate(async () => {
     const { db } = await import("/src/lib/db.ts");

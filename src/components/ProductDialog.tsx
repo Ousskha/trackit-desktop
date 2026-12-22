@@ -78,12 +78,15 @@ export default function ProductDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, product]);
 
-  const categories = Array.from(
-    new Set([
-      ...savedCategories.map((c) => c.name.trim()).filter(Boolean),
-      ...allProducts.map((p) => (p.category || "").trim()).filter(Boolean),
-    ]),
-  ).sort();
+  const categories = useMemo(
+    () => !open ? [] as string[] : Array.from(
+      new Set([
+        ...savedCategories.map((c) => c.name.trim()).filter(Boolean),
+        ...allProducts.map((p) => (p.category || "").trim()).filter(Boolean),
+      ]),
+    ).sort(),
+    [open, savedCategories, allProducts],
+  );
 
   const onImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];

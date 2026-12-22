@@ -828,7 +828,7 @@ function PurchaseCartItem({
   onUnitPrice: (p: number) => void;
   onRemove: () => void;
 }) {
-  const { t } = useT(dict);
+  const { t, lang } = useT(dict);
   const { t: tPos } = useT(posDict);
   const [padQty, setPadQty] = useState(false);
   const [priceOpen, setPriceOpen] = useState(false);
@@ -841,7 +841,10 @@ function PurchaseCartItem({
             <CatalogImage src={line.product.image} alt="" rounded="rounded-md" iconSize="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium leading-tight line-clamp-2">{line.product.name}</p>
+            <p className="text-xs font-medium leading-tight break-words">{line.product.name}</p>
+            <p className="text-[10px] text-muted-foreground leading-tight mt-0.5 truncate">
+              {line.product.unit ? `${line.product.unit} · ` : ""}{lang === "ar" ? "المخزون" : lang === "fr" ? "Stock" : "Stock"}: {line.product.stock}
+            </p>
           </div>
         </div>
 

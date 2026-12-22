@@ -35,6 +35,13 @@ jobs:
       - name: Concurrent operations + navigation
         shell: bash
         run: node e2e/churn.e2e.cjs
+      - name: On-screen keyboard, sales categories, cart info
+        shell: bash
+        run: node e2e/keyboard.e2e.cjs
+      - name: Performance with 2000 products
+        shell: bash
+        env: { N: "2000" }
+        run: node e2e/perf.e2e.cjs
       - name: Stability (repeated navigation, fault injection)
         shell: bash
         env: { ROUNDS: "5" }

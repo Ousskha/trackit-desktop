@@ -113,7 +113,8 @@ const StockRow = memo(function StockRow({ product, limit }: { product: Product; 
         </div>
       )}
 
-      <AddStockDialog open={addOpen} onOpenChange={setAddOpen} productId={product.id} />
+      {/* mounted only while open: a closed dialog per row cost O(rows²) memory/time on big catalogs */}
+      {addOpen && <AddStockDialog open={addOpen} onOpenChange={setAddOpen} productId={product.id} />}
     </div>
   );
 }, (prev, next) =>
@@ -257,6 +258,8 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
       })
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [all, debouncedQ, filter, settings]);
+
+  const { pageItems: levelItems, page: levelPage, totalPages: levelPages, hasNext: levelHasNext, hasPrev: levelHasPrev, next: levelNext, prev: levelPrev } = usePagination(filtered, 50);
 
   const shownMovements = useMemo(() => {
     const term = debouncedMq.trim().toLowerCase();
@@ -414,9 +417,16 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
             <EmptyState icon={Boxes} text={t("noMatch")} />
           ) : (
             <div className="surface divide-y divide-border overflow-hidden">
-              {filtered.map((p) => (
+              {levelItems.map((p) => (
                 <StockRow key={p.id} product={p} limit={lowStockLimit(p, settings)} />
               ))}
+            </div>
+          )}
+          {!lossView && levelPages > 1 && (
+            <div className="flex justify-center items-center gap-2 mt-4">
+              <Button variant="secondary" size="sm" onClick={levelPrev} disabled={!levelHasPrev}>←</Button>
+              <span className="text-xs text-muted-foreground">Page {levelPage + 1} of {levelPages} · {filtered.length}</span>
+              <Button variant="secondary" size="sm" onClick={levelNext} disabled={!levelHasNext}>→</Button>
             </div>
           )}
         </>
