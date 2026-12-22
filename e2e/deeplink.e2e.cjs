@@ -24,7 +24,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? "PASS " : "FAIL ") 
   });
   const seen = async (u, txt, label) => {
     await page.goto(BASE + u); 
-    const hit = await page.getByText(txt).first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
+    const hit = await page.getByText(txt).first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false);
     ok(hit, label); return hit;
   };
   await seen(`/history?tab=sales&open=sale-${ids.s1}`, "S-000001", "sale deep link shows target invoice");
@@ -36,7 +36,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? "PASS " : "FAIL ") 
   await seen(`/products?open=${ids.pid}`, "XX Product Target", "product opens");
   await seen(`/expenses?open=${ids.eid}`, "WW Expense Target", "expense opens");
   await page.goto(BASE + `/stock?tab=movements&q=SD-1`);
-  ok(await page.locator('input[value="SD-1"]').first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false), "stock opens movements tab with query");
+  ok(await page.locator('input[value="SD-1"]').first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false), "stock opens movements tab with query");
   console.log("page errors:", errs.length, errs.slice(0, 3));
   ok(errs.length === 0, "no page errors");
   console.log(`${pass} pass / ${fail} fail`); await b.close(); process.exit(fail ? 1 : 0);

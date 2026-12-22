@@ -30,19 +30,28 @@ jobs:
         shell: bash
         run: node e2e/deeplink.e2e.cjs
       - name: Stock operations
+        if: always()
         shell: bash
         run: node e2e/stock.e2e.cjs
       - name: Concurrent operations + navigation
+        if: always()
         shell: bash
         run: node e2e/churn.e2e.cjs
       - name: On-screen keyboard, sales categories, cart info
+        if: always()
         shell: bash
         run: node e2e/keyboard.e2e.cjs
       - name: Performance with 2000 products
+        if: always()
         shell: bash
         env: { N: "2000" }
         run: node e2e/perf.e2e.cjs
+      - name: Catalogue management
+        if: always()
+        shell: bash
+        run: node e2e/catalogue-manage.e2e.cjs
       - name: Stability (repeated navigation, fault injection)
+        if: always()
         shell: bash
         env: { ROUNDS: "5" }
         run: node e2e/stability.e2e.cjs

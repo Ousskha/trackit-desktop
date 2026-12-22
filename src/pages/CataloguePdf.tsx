@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Download, Printer, Share2, Loader2, Check } from "lucide-react";
+import { BookOpen, Download, Printer, Share2, Loader2, Check, ListOrdered } from "lucide-react";
+import CatalogueManager from "@/components/CatalogueManager";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import PageHeader from "@/components/ui/page-header";
 import Segmented from "@/components/ui/segmented";
@@ -7,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useProducts, useSettings } from "@/lib/live-store";
 import { useT } from "@/hooks/use-t";
 import dict from "@/locales/catalogue-pdf";
-import { buildSections, orderCategories, paginate, PAGE } from "@/lib/catalogue/model";
+import { buildSectionsWithLayout, orderCategories, paginate, PAGE, type CatalogueLayout } from "@/lib/catalogue/model";
 import { renderPages, wrapDoc, CATALOGUE_CSS, catLabel, type CatLang, type CatalogueMeta } from "@/lib/catalogue/render";
 import { canShareFiles } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -62,6 +64,18 @@ export default function CataloguePdf() {
   const [docLang, setDocLang] = useState<CatLang>(uiLang);
   const [includeUnpriced, setIncludeUnpriced] = useState(false);
   const [busy, setBusy] = useState<null | "pdf" | "print" | "share">(null);
+  const [manage, setManage] = useState(false);
+  // Manual arrangement: kept in the existing settings row (no new table / schema change).
+  const savedLayout = settings?.catalogueLayout;
+  const [layout, setLayoutState] = useState<CatalogueLayout>({});
+  const loaded = useRef(false);
+  useEffect(() => { if (settings && !loaded.current) { loaded.current = true; setLayoutState(savedLayout || {}); } }, [settings, savedLayout]);
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>();
+  const setLayout = (l: CatalogueLayout) => {
+    setLayoutState(l);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => { if (settings?.id) db.settings.update(settings.id, { catalogueLayout: l }).catch(() => toast.error(t("failed"))); }, 300);
+  };
 
   const locale = docLang === "ar" ? "ar" : docLang;
   const allCats = useMemo(() => {
@@ -72,8 +86,8 @@ export default function CataloguePdf() {
 
   const selection = mode === "all" ? undefined : picked;
   const sections = useMemo(
-    () => buildSections(products, { categories: selection, includeUnpriced, locale }),
-    [products, selection, includeUnpriced, locale],
+    () => buildSectionsWithLayout(products, layout, { categories: selection, includeUnpriced, locale }),
+    [products, layout, selection, includeUnpriced, locale],
   );
   const meta: CatalogueMeta = useMemo(() => ({
     lang: docLang,
@@ -139,6 +153,7 @@ export default function CataloguePdf() {
         subtitle={t("subtitle")}
         action={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="lg" onClick={() => setManage(true)} data-testid="cat-manage"><ListOrdered className="w-4 h-4" /> {uiLang === "ar" ? "ترتيب الكتالوج" : uiLang === "fr" ? "Organiser" : "Arrange"}</Button>
             <Btn icon={Printer} label={t("print")} k="print" />
             <Btn icon={Share2} label={t("share")} k="share" />
             <Btn icon={Download} label={t("generate")} k="pdf" variant="hero" />
@@ -190,6 +205,9 @@ export default function CataloguePdf() {
         </div>
         <p className="text-xs text-muted-foreground">{t("orderNote")} {t("noteNoCost")}</p>
       </div>
+
+      <CatalogueManager open={manage} onOpenChange={setManage} products={products} layout={layout} onChange={setLayout}
+        lang={uiLang as "ar" | "fr" | "en"} locale={locale} includeUnpriced={includeUnpriced} />
 
       <div>
         <div className="flex items-center justify-between mb-3">

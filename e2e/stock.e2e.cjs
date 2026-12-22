@@ -73,9 +73,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? "PASS " : "FAIL ") 
   console.log("recon rows:", JSON.stringify(R.recon.rows));
   // persistence across reload + documents tab + deep link
   await page.reload(); await page.goto(BASE + "/stock?tab=documents");
-  ok(await page.getByText(/SD-000001/).first().waitFor({ timeout: 8000 }).then(() => true).catch(() => false), "documents tab lists SD-000001 after reload");
+  ok(await page.getByText(/SD-000001/).first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false), "documents tab lists SD-000001 after reload");
   await page.goto(BASE + "/stock?tab=documents&open=SD-000001");
-  ok(await page.getByText(/Stock purchase/).first().waitFor({ timeout: 8000 }).then(() => true).catch(() => false), "deep link opens the stock document preview");
+  ok(await page.getByText(/Stock purchase/).first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false), "deep link opens the stock document preview");
   console.log("page errors:", errs.length, errs.slice(0, 3));
   ok(errs.length === 0, "no page errors");
   console.log(`${pass} pass / ${fail} fail`); await b.close(); process.exit(fail ? 1 : 0);

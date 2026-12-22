@@ -298,6 +298,8 @@ export interface ActivityEntry {
 
 export interface Settings {
   id?: number;
+  /** Catalogue PDF: manual section/product order, custom sections, exclusions (see lib/catalogue/model). */
+  catalogueLayout?: import("./catalogue/model").CatalogueLayout;
   companyName: string;
   logo?: string;
   currency: string;
