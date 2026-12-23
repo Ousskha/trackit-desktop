@@ -2,7 +2,7 @@
 const { chromium } = require("playwright");
 const BASE = process.env.BASE || "http://localhost:5199"; const N = +(process.env.N || 3000);
 (async () => {
-  const b = await chromium.launch({ args: ["--enable-precise-memory-info"] }); const page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  const b = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined, args: ["--enable-precise-memory-info"] }); const page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   await page.goto(BASE + "/");
   console.log("seeding", N, "products + sales/purchases/movements ...");
   await page.evaluate(async (N) => {
