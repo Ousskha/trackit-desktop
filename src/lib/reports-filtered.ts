@@ -11,7 +11,7 @@ import { CSS, L, esc, fmt, head, payload } from "./reports";
  *  - returns are applied against revenue/profit (customer returns) and purchases (supplier returns);
  *  - "return_credit" settlements are not cash payments.
  */
-export type ReportKind = "sales" | "purchases" | "expenses" | "debts" | "profit" | "parties";
+export type ReportKind = "sales" | "purchases" | "expenses" | "debts" | "profit" | "parties" | "statement" | "performance" | "cash" | "movements";
 export type ReportFilters = {
   start?: number; end?: number;
   customerId?: number; supplierId?: number; productId?: number;
@@ -23,6 +23,12 @@ const T = {
   ar: { sales: "تقرير المبيعات", purchases: "تقرير المشتريات", expenses: "تقرير المصاريف", debts: "تقرير الديون", profit: "تقرير الأرباح", parties: "الزبناء والموردون", filters: "المرشحات", none: "بدون", status: "الحالة", paid: "مدفوع", partial: "جزئي", unpaid: "غير مدفوع", method: "طريقة الدفع", customerRet: "مرتجعات الزبناء", supplierRet: "مرتجعات الموردين", netRevenue: "المبيعات الصافية", grossProfit: "الربح قبل المرتجعات", retAdj: "تعديل المرتجعات", netProfit: "الربح الصافي", customersH: "الزبناء", suppliersH: "الموردون", total: "المجموع", balance: "الرصيد", ops: "عمليات", lineMode: "الأرقام محسوبة على الأسطر المطابقة فقط", kind: "النوع", type: "النوع", receivable: "ديون لنا", payable: "ديون علينا" },
   fr: { sales: "Rapport des ventes", purchases: "Rapport des achats", expenses: "Rapport des dépenses", debts: "Rapport des dettes", profit: "Rapport des bénéfices", parties: "Clients et fournisseurs", filters: "Filtres", none: "aucun", status: "Statut", paid: "Payé", partial: "Partiel", unpaid: "Impayé", method: "Mode de paiement", customerRet: "Retours clients", supplierRet: "Retours fournisseurs", netRevenue: "Ventes nettes", grossProfit: "Bénéfice avant retours", retAdj: "Ajustement des retours", netProfit: "Bénéfice net", customersH: "Clients", suppliersH: "Fournisseurs", total: "Total", balance: "Solde", ops: "Opérations", lineMode: "Montants calculés sur les lignes correspondantes uniquement", kind: "Type", type: "Type", receivable: "Créances", payable: "Dettes fournisseurs" },
   en: { sales: "Sales report", purchases: "Purchases report", expenses: "Expenses report", debts: "Debts report", profit: "Profit report", parties: "Customers & suppliers", filters: "Filters", none: "none", status: "Status", paid: "Paid", partial: "Partial", unpaid: "Unpaid", method: "Payment method", customerRet: "Customer returns", supplierRet: "Supplier returns", netRevenue: "Net sales", grossProfit: "Profit before returns", retAdj: "Returns adjustment", netProfit: "Net profit", customersH: "Customers", suppliersH: "Suppliers", total: "Total", balance: "Balance", ops: "Operations", lineMode: "Amounts are computed on the matching lines only", kind: "Type", type: "Type", receivable: "Receivable", payable: "Payable" },
+};
+
+const X2 = {
+  ar: { statement: "كشف حساب", performance: "أداء المنتجات والفئات", cash: "ملخص المدفوعات والصندوق", movements: "حركات المخزون", pickParty: "اختر زبوناً أو مورداً", invoiced: "المفوتر", received: "المقبوض", paidOut: "المدفوع", credits: "أرصدة المرتجعات", balance: "الرصيد", payments: "الدفعات", receipt: "الوصل", qty: "الكمية", revenue: "الإيراد", profit: "الربح", byCategory: "حسب الفئة", byProduct: "حسب المنتج", cashIn: "مقبوضات", cashOut: "مدفوعات", expenses: "مصاريف", net: "الصافي", method: "الطريقة", before: "قبل", after: "بعد", mtype: "النوع", ref: "المرجع", doc: "الوثيقة", amount: "المبلغ", note: "من الفواتير" },
+  fr: { statement: "Relevé de compte", performance: "Performance produits et catégories", cash: "Résumé des paiements et caisse", movements: "Mouvements de stock", pickParty: "Choisissez un client ou un fournisseur", invoiced: "Facturé", received: "Encaissé", paidOut: "Payé", credits: "Avoirs de retour", balance: "Solde", payments: "Paiements", receipt: "Reçu", qty: "Qté", revenue: "Chiffre d'affaires", profit: "Bénéfice", byCategory: "Par catégorie", byProduct: "Par produit", cashIn: "Encaissements", cashOut: "Décaissements", expenses: "Dépenses", net: "Net", method: "Mode", before: "Avant", after: "Après", mtype: "Type", ref: "Réf.", doc: "Document", amount: "Montant", note: "" },
+  en: { statement: "Account statement", performance: "Product & category performance", cash: "Payments & cash summary", movements: "Stock movements", pickParty: "Select a customer or a supplier", invoiced: "Invoiced", received: "Received", paidOut: "Paid", credits: "Return credits", balance: "Balance", payments: "Payments", receipt: "Receipt", qty: "Qty", revenue: "Revenue", profit: "Profit", byCategory: "By category", byProduct: "By product", cashIn: "Cash in", cashOut: "Cash out", expenses: "Expenses", net: "Net", method: "Method", before: "Before", after: "After", mtype: "Type", ref: "Ref", doc: "Document", amount: "Amount", note: "" },
 };
 
 const inRange = (d: number, f: ReportFilters) => (f.start === undefined || d >= f.start) && (f.end === undefined || d <= f.end);
@@ -168,6 +174,88 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
     const part = (label: string, rows: typeof cRows) => `<tr class="sec"><td colspan="5"><h2>${esc(label)}</h2></td></tr>` + (rows.map((r) => `<tr><td class="l">${esc(r.name)}</td><td>${r.n}</td><td>${fm.money(r.total)}</td><td>${fm.money(r.paid)}</td><td class="${r.total - r.paid > 0.001 ? "neg" : ""}">${fm.money(Math.max(0, r.total - r.paid))}</td></tr>`).join("") || none(5)) + `<tr class="tot"><td>${x.total}</td><td>${rows.reduce((a, r) => a + r.n, 0)}</td><td>${fm.money(rows.reduce((a, r) => a + r.total, 0))}</td><td>${fm.money(rows.reduce((a, r) => a + r.paid, 0))}</td><td>${fm.money(rows.reduce((a, r) => a + Math.max(0, r.total - r.paid), 0))}</td></tr>`;
     kpis = kpi(x.customersH, fm.qty(cRows.length)) + kpi(x.suppliersH, fm.qty(sRows.length)) + kpi(x.receivable, fm.moneyC(cRows.reduce((a, r) => a + Math.max(0, r.total - r.paid), 0))) ;
     table = `<table><thead><tr><th class="l">${t.customer} / ${t.supplier}</th><th>${x.ops}</th><th>${t.price}</th><th>${t.paid}</th><th>${t.remaining}</th></tr></thead><tbody>${part(x.customersH, cRows)}${part(x.suppliersH, sRows)}</tbody></table>`;
+  }
+
+  /* ---- statements, performance, cash summary, stock movements ---- */
+  const x2 = X2[lang];
+  if (kind === "statement") {
+    const isCust = f.customerId !== undefined;
+    if (!isCust && f.supplierId === undefined) throw new Error(x2.pickParty);
+    title = `${x2.statement} — ${isCust ? custName.get(f.customerId!) : supName.get(f.supplierId!)}`;
+    let docsRows = "", invoiced = 0, settled = 0, paymentsHtml = "", credits = 0, cashPaid = 0;
+    if (isCust) {
+      const sales = (await db.sales.where("customerId").equals(f.customerId!).toArray()).filter((r) => inRange(r.date, f)).sort((a, b) => a.date - b.date);
+      const ids = new Set(sales.map((r) => r.id!));
+      invoiced = sales.reduce((a, r) => a + r.total, 0); settled = sales.reduce((a, r) => a + Math.min(r.total, r.paid ?? r.total), 0);
+      docsRows = sales.map((r) => { const p = Math.min(r.total, r.paid ?? r.total); return `<tr><td>${fm.date(r.date)}</td><td>${esc(r.invoiceNumber || "")}</td><td>${fm.money(r.total)}</td><td>${fm.money(p)}</td><td class="${r.total - p > 0.001 ? "neg" : ""}">${fm.money(Math.max(0, r.total - p))}</td></tr>`; }).join("");
+      const pays = (await db.payments.where("type").equals("customer").toArray()).filter((r) => r.refType === "sale" && ids.has(r.refId) || (r.refType === "sale" && inRange(r.date, f) && sales.some((q) => q.id === r.refId))).sort((a, b) => a.date - b.date);
+      for (const r of pays) { if (r.kind === "return_credit") credits += r.amount; else cashPaid += r.amount; }
+      paymentsHtml = pays.map((r) => `<tr><td>${fm.date(r.date)}</td><td>${esc(r.invoiceNumber || r.docNumber || "")}</td><td>${esc(r.refInvoiceNumber || "")}</td><td>${r.kind === "return_credit" ? esc(x2.credits) : esc(methodLabel(r.paymentMethod))}</td><td>${fm.money(r.amount)}</td></tr>`).join("");
+    } else {
+      const rows = (await db.purchases.where("supplierId").equals(f.supplierId!).toArray()).filter((r) => inRange(r.date, f));
+      const groups = new Map<string, { date: number; no?: string; total: number; paid: number; ids: number[] }>();
+      for (const r of rows) { const k = String(r.groupId ?? `s${r.id}`); const g = groups.get(k) || { date: r.date, no: r.invoiceNumber, total: 0, paid: 0, ids: [] }; g.total += r.total; g.paid += Math.min(r.total, r.paid ?? r.total); g.ids.push(r.id!); groups.set(k, g); }
+      const list = [...groups.values()].sort((a, b) => a.date - b.date);
+      invoiced = list.reduce((a, g) => a + g.total, 0); settled = list.reduce((a, g) => a + g.paid, 0);
+      docsRows = list.map((g) => `<tr><td>${fm.date(g.date)}</td><td>${esc(g.no || "")}</td><td>${fm.money(g.total)}</td><td>${fm.money(g.paid)}</td><td class="${g.total - g.paid > 0.001 ? "neg" : ""}">${fm.money(Math.max(0, g.total - g.paid))}</td></tr>`).join("");
+      const allIds = new Set(list.flatMap((g) => g.ids));
+      const pays = (await db.payments.where("type").equals("supplier").toArray()).filter((r) => allIds.has(r.refId)).sort((a, b) => a.date - b.date);
+      for (const r of pays) { if (r.kind === "return_credit") credits += r.amount; else cashPaid += r.amount; }
+      paymentsHtml = pays.map((r) => `<tr><td>${fm.date(r.date)}</td><td>${esc(r.invoiceNumber || r.docNumber || "")}</td><td>${esc(r.refInvoiceNumber || "")}</td><td>${r.kind === "return_credit" ? esc(x2.credits) : esc(methodLabel(r.paymentMethod))}</td><td>${fm.money(r.amount)}</td></tr>`).join("");
+    }
+    const bal = Math.max(0, invoiced - settled);
+    kpis = kpi(x2.invoiced, fm.moneyC(invoiced)) + kpi(isCust ? x2.received : x2.paidOut, fm.moneyC(settled), "good") + kpi(x2.balance, fm.moneyC(bal), bal > 0 ? "bad" : "");
+    table = `<table>${th([t.date, t.invoice, t.price, t.paid, t.remaining])}<tbody>${docsRows || none(5)}<tr class="tot"><td colspan="2">${x.total}</td><td>${fm.money(invoiced)}</td><td>${fm.money(settled)}</td><td>${fm.money(bal)}</td></tr></tbody></table><h2 style="margin-top:12px">${x2.payments}</h2><table>${th([t.date, x2.receipt, t.invoice, x2.method, x2.amount])}<tbody>${paymentsHtml || none(5)}</tbody></table>`;
+  }
+
+  if (kind === "performance") {
+    title = x2.performance;
+    const rows = await loadSales();
+    const byP = new Map<number, { name: string; qty: number; rev: number; profit: number }>();
+    const byC = new Map<string, { qty: number; rev: number; profit: number }>();
+    for (const sl of rows) {
+      const factor = sl.discount && sl.subtotal ? sl.total / sl.subtotal : 1; // discount spread over lines
+      for (const it of sl.items || []) {
+        if (!itemMatch(it.productId)) continue;
+        const rev = it.lineTotal * factor, pr = it.lineProfit - it.lineTotal * (1 - factor);
+        const a = byP.get(it.productId) || { name: it.productName, qty: 0, rev: 0, profit: 0 }; a.qty += it.quantity; a.rev += rev; a.profit += pr; byP.set(it.productId, a);
+        const cn = prodCat.get(it.productId) || "—"; const c = byC.get(cn) || { qty: 0, rev: 0, profit: 0 }; c.qty += it.quantity; c.rev += rev; c.profit += pr; byC.set(cn, c);
+      }
+    }
+    const pl = [...byP.values()].sort((a, b) => b.rev - a.rev), cl = [...byC.entries()].sort((a, b) => b[1].rev - a[1].rev);
+    const rev = pl.reduce((a, r) => a + r.rev, 0), pr = pl.reduce((a, r) => a + r.profit, 0);
+    kpis = kpi(x2.revenue, fm.moneyC(rev)) + kpi(x2.profit, fm.moneyC(pr), "good") + kpi(t.count, fm.qty(pl.length));
+    table = `<h2>${x2.byCategory}</h2><table>${th([t.category, x2.qty, x2.revenue, x2.profit])}<tbody>${cl.map(([n, v]) => `<tr><td class="l">${esc(n)}</td><td>${fm.qty(v.qty)}</td><td>${fm.money(v.rev)}</td><td>${fm.money(v.profit)}</td></tr>`).join("") || none(4)}</tbody></table><h2 style="margin-top:12px">${x2.byProduct}</h2><table>${th([t.product, x2.qty, x2.revenue, x2.profit])}<tbody>${pl.map((v) => `<tr><td class="l">${esc(v.name)}</td><td>${fm.qty(v.qty)}</td><td>${fm.money(v.rev)}</td><td>${fm.money(v.profit)}</td></tr>`).join("") || none(4)}<tr class="tot"><td colspan="2">${x.total}</td><td>${fm.money(rev)}</td><td>${fm.money(pr)}</td></tr></tbody></table>`;
+  }
+
+  if (kind === "cash") {
+    title = x2.cash;
+    const meths = ["cash", "cheque", "transfer"] as const;
+    const inM: Record<string, number> = { cash: 0, cheque: 0, transfer: 0 }, outM: Record<string, number> = { cash: 0, cheque: 0, transfer: 0 };
+    const allPay = await db.payments.toArray();
+    const paysBySale = new Map<number, number>(), paysByPurchaseRow = new Map<number, number>();
+    for (const p of allPay) { if (p.type === "customer") paysBySale.set(p.refId, (paysBySale.get(p.refId) || 0) + p.amount); else paysByPurchaseRow.set(p.refId, (paysByPurchaseRow.get(p.refId) || 0) + p.amount); }
+    for (const sl of await db.sales.where("date").between(lo, hi, true, true).toArray()) { // money received at the counter = paid minus later debt payments (those are counted below by their own date)
+      const initial = Math.max(0, (sl.paid ?? sl.total) - (paysBySale.get(sl.id!) || 0)); inM[sl.paymentMethod || "cash"] += initial;
+    }
+    for (const p of allPay) if (p.type === "customer" && p.kind !== "return_credit" && inRange(p.date, f)) inM[p.paymentMethod || "cash"] += p.amount;
+    for (const pu of await db.purchases.where("date").between(lo, hi, true, true).toArray()) {
+      const initial = Math.max(0, (pu.paid ?? pu.total) - (paysByPurchaseRow.get(pu.id!) || 0)); outM[pu.paymentMethod || "cash"] += initial;
+    }
+    for (const p of allPay) if (p.type === "supplier" && p.kind !== "return_credit" && inRange(p.date, f)) outM[p.paymentMethod || "cash"] += p.amount;
+    const exps = await db.expenses.where("date").between(lo, hi, true, true).toArray();
+    for (const e of exps) outM[e.paymentMethod || "cash"] += e.amount;
+    const tin = meths.reduce((a, m) => a + inM[m], 0), tout = meths.reduce((a, m) => a + outM[m], 0);
+    kpis = kpi(x2.cashIn, fm.moneyC(tin), "good") + kpi(x2.cashOut, fm.moneyC(tout), "bad") + kpi(x2.net, fm.moneyC(tin - tout), tin - tout < 0 ? "bad" : "good");
+    table = `<table>${th([x2.method, x2.cashIn, x2.cashOut, x2.net])}<tbody>${meths.map((m) => `<tr><td class="l">${esc(methodLabel(m))}</td><td>${fm.money(inM[m])}</td><td>${fm.money(outM[m])}</td><td>${fm.money(inM[m] - outM[m])}</td></tr>`).join("")}<tr class="tot"><td class="l">${x.total}</td><td>${fm.money(tin)}</td><td>${fm.money(tout)}</td><td>${fm.money(tin - tout)}</td></tr></tbody></table><div class="meta" style="margin-top:6px">${x2.expenses}: ${fm.money(exps.reduce((a, e) => a + e.amount, 0))}</div>`;
+  }
+
+  if (kind === "movements") {
+    title = x2.movements;
+    const mv = (await db.movements.where("date").between(lo, hi, true, true).toArray()).filter((m) => itemMatch(m.productId)).sort((a, b) => a.date - b.date || (a.id || 0) - (b.id || 0));
+    const inQ = mv.reduce((a, m) => a + Math.max(0, m.stockAfter - m.stockBefore), 0), outQ = mv.reduce((a, m) => a + Math.max(0, m.stockBefore - m.stockAfter), 0);
+    kpis = kpi(t.count, fm.qty(mv.length)) + kpi(x2.cashIn.replace(/.*/, "+"), fm.qty(inQ), "good") + kpi("−", fm.qty(outQ), "bad");
+    table = `<table>${th([t.date, t.product, x2.mtype, x2.qty, x2.before, x2.after, x2.ref, x2.doc])}<tbody>${mv.map((m) => `<tr><td>${fm.dt(m.date)}</td><td class="l">${esc(m.productName)}</td><td>${esc(m.type)}</td><td>${fm.qty(m.stockAfter - m.stockBefore)}</td><td>${fm.qty(m.stockBefore)}</td><td>${fm.qty(m.stockAfter)}</td><td>${esc(m.reference || "")}</td><td>${esc(m.docNumber || "")}</td></tr>`).join("") || none(8)}</tbody></table>`;
   }
 
   const html = `${head(s, lang, title, fm.dt(Date.now()))}${filtersLine}<div class="kpis">${kpis}</div>${table}<div class="meta" style="margin-top:8px">${t.generated}: ${fm.dt(Date.now())}</div>`;

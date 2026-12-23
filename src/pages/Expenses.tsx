@@ -46,6 +46,7 @@ import SearchBar from "@/components/SearchBar";
 import { useT } from "@/hooks/use-t";
 import { localeOf } from "@/lib/i18n";
 import PageHeader from "@/components/ui/page-header";
+import PageReportButton from "@/components/PageReportButton";
 import StatCard from "@/components/ui/stat-card";
 import dict from "@/locales/expenses";
 import filtersDict from "@/locales/filters";
@@ -175,9 +176,12 @@ export default function Expenses() {
         title={t("title")}
         subtitle={t("subtitle")}
         action={
-          <Button variant="hero" size="lg" onClick={openAdd}>
-            <Plus className="w-4 h-4" /> {t("addExpense")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <PageReportButton kind="expenses" kinds={["expenses", "cash"]} />
+            <Button variant="hero" size="lg" onClick={openAdd}>
+              <Plus className="w-4 h-4" /> {t("addExpense")}
+            </Button>
+          </div>
         }
       />
 

@@ -323,4 +323,4 @@ input[type="text"]:not([data-no-vk]),
 input[type="search"]:not([data-no-vk]),
 input[type="email"]:not([data-no-vk]),
 input[type="tel"]:not([data-no-vk]),
-textarea:not([data-no-vk]) { padding-inline-end: 2.4rem; }
+textarea:not([data-no-vk]) { padding-inline-end: 4.2rem; }

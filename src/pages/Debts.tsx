@@ -12,6 +12,7 @@ import { useOpenParam } from "@/hooks/use-open-param";
 import SearchBar from "@/components/SearchBar";
 import { useT } from "@/hooks/use-t";
 import PageHeader from "@/components/ui/page-header";
+import PageReportButton from "@/components/PageReportButton";
 import StatCard from "@/components/ui/stat-card";
 import Segmented from "@/components/ui/segmented";
 import DateRangeFilter, {
@@ -187,7 +188,7 @@ export default function Debts() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} action={<PageReportButton kind="debts" kinds={["debts", "statement"]} />} />
       <DebtDetailsDialog open={!!focusDebt} onOpenChange={(o: boolean) => !o && setFocusDebt(null)} debt={focusDebt} />
 
       <Segmented

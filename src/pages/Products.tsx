@@ -28,6 +28,7 @@ import { useT } from "@/hooks/use-t";
 import SearchBar from "@/components/SearchBar";
 import TileSizeButton, { catalogGrid, useTileSize } from "@/components/TileSizeButton";
 import PageHeader from "@/components/ui/page-header";
+import PageReportButton from "@/components/PageReportButton";
 import FilterChip from "@/components/ui/filter-chip";
 import Segmented from "@/components/ui/segmented";
 import EmptyState from "@/components/ui/empty-state";
@@ -283,7 +284,9 @@ export default function Products({
           title={t("title")}
           subtitle={t("countSummary", { products: allProducts.length, categories: categories.length })}
           action={
-            tab === "categories" ? (
+            <div className="flex flex-wrap gap-2">
+            <PageReportButton kind="performance" kinds={["performance", "movements", "sales"]} />
+            {tab === "categories" ? (
               <CatalogCategoryDialog>
                 <Button variant="hero" size="lg">
                   <Plus className="w-4 h-4" /> {t("newCategory")}
@@ -295,7 +298,8 @@ export default function Products({
                   <Plus className="w-4 h-4" /> {t("newProduct")}
                 </Button>
               </CatalogProductDialog>
-            )
+            )}
+            </div>
           }
         />
       )}

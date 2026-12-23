@@ -54,6 +54,18 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-manage.e2e.cjs
+      - name: UI workflows (sales/purchases with discount)
+        if: always()
+        shell: bash
+        run: node e2e/workflow.e2e.cjs
+      - name: Per-page reports
+        if: always()
+        shell: bash
+        run: node e2e/pagereports.e2e.cjs
+      - name: Expanded text editor
+        if: always()
+        shell: bash
+        run: node e2e/texteditor.e2e.cjs
       - name: Stability (repeated navigation, fault injection)
         if: always()
         shell: bash

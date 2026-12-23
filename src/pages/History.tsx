@@ -21,6 +21,7 @@ import SearchBar from "@/components/SearchBar";
 import DocActions, { type ShareMode } from "@/components/DocActions";
 import { openWhatsApp as openWhatsAppChat } from "@/lib/doc-pdf";
 import PageHeader from "@/components/ui/page-header";
+import PageReportButton from "@/components/PageReportButton";
 import StatCard from "@/components/ui/stat-card";
 import Segmented from "@/components/ui/segmented";
 import EmptyState from "@/components/ui/empty-state";
@@ -464,9 +465,12 @@ export default function History() {
         title={tab === "sales" ? t("title") : t("purchasesTitle")}
         subtitle={tab === "sales" ? t("subtitle") : t("purchasesSubtitle")}
         action={
-          <Button variant="hero" size="lg" onClick={() => nav(tab === "sales" ? "/sales" : "/purchases")}>
-            <Plus className="w-4 h-4" /> {tab === "sales" ? t("newSale") : t("newPurchase")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <PageReportButton key={tab} kind={tab === "sales" ? "sales" : "purchases"} kinds={tab === "sales" ? ["sales", "performance", "cash"] : ["purchases", "cash"]} />
+            <Button variant="hero" size="lg" onClick={() => nav(tab === "sales" ? "/sales" : "/purchases")}>
+              <Plus className="w-4 h-4" /> {tab === "sales" ? t("newSale") : t("newPurchase")}
+            </Button>
+          </div>
         }
       />
 

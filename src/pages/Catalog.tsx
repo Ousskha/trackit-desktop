@@ -1,3 +1,4 @@
+import PageReportButton from "@/components/PageReportButton";
 import { Navigate, useSearchParams } from "@/lib/router";
 import { Package, Plus, Tags } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
@@ -36,19 +37,22 @@ export default function Catalog() {
         title={t("title")}
         subtitle={t("subtitle")}
         action={
-          tab === "categories" ? (
-            <CatalogCategoryDialog>
-              <Button variant="hero" size="lg">
-                <Plus className="w-4 h-4" /> {tp("newCategory")}
-              </Button>
-            </CatalogCategoryDialog>
-          ) : (
-            <CatalogProductDialog>
-              <Button variant="hero" size="lg">
-                <Plus className="w-4 h-4" /> {tp("newProduct")}
-              </Button>
-            </CatalogProductDialog>
-          )
+          <div className="flex flex-wrap gap-2">
+            <PageReportButton kind="performance" kinds={["performance", "movements", "sales"]} />
+            {tab === "categories" ? (
+              <CatalogCategoryDialog>
+                <Button variant="hero" size="lg">
+                  <Plus className="w-4 h-4" /> {tp("newCategory")}
+                </Button>
+              </CatalogCategoryDialog>
+            ) : (
+              <CatalogProductDialog>
+                <Button variant="hero" size="lg">
+                  <Plus className="w-4 h-4" /> {tp("newProduct")}
+                </Button>
+              </CatalogProductDialog>
+            )}
+          </div>
         }
       />
 

@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { canDeleteCustomer, canDeleteSupplier } from "@/lib/integrity";
 import { useT } from "@/hooks/use-t";
 import PageHeader from "@/components/ui/page-header";
+import PageReportButton from "@/components/PageReportButton";
 import EmptyState from "@/components/ui/empty-state";
 import FilterSheet, { FilterGroup } from "@/components/ui/filter-sheet";
 import ContactDialog from "@/components/ContactDialog";
@@ -217,9 +218,12 @@ export default function Contacts({ type }: Props) {
         title={title}
         subtitle={isCustomer ? t("customersSubtitle") : t("suppliersSubtitle")}
         action={
+          <div className="flex flex-wrap gap-2">
+            <PageReportButton key={String(isCustomer)} kind="statement" kinds={["statement", "parties"]} />
           <Button variant="hero" size="lg" onClick={() => setCreateOpen(true)}>
             <Plus className="w-4 h-4" /> {t("add")}
           </Button>
+          </div>
         }
       />
 

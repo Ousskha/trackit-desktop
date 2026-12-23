@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Keyboard, Delete, ArrowBigUp, X, ChevronUp, ChevronDown, CornerDownLeft } from "lucide-react";
+import { Keyboard, Delete, ArrowBigUp, X, ChevronUp, ChevronDown, CornerDownLeft, Maximize2 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import type { Lang } from "@/lib/i18n";
 
@@ -78,6 +78,10 @@ export default function VirtualKeyboard() {
   const [open, setOpen] = useState(false);
   const [shift, setShift] = useState(false);
   const [dockTop, setDockTop] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorText, setEditorText] = useState("");
+  const editorRef = useRef(false);
+  editorRef.current = editorOpen;
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const fieldRef = useRef<Field | null>(null);
   fieldRef.current = field;
@@ -90,14 +94,17 @@ export default function VirtualKeyboard() {
     const onBlur = () => {
       // keep the field while the keyboard is open (keys never take focus); otherwise forget it
       setTimeout(() => {
-        if (openRef.current) return;
+        if (openRef.current || editorRef.current) return;
         const a = document.activeElement;
         if (!eligible(a)) setField(null);
       }, 150);
     };
+    // a Radix dialog's focus trap must not pull focus out of the editor popup
+    const allowEditorFocus = (e: FocusEvent) => { if ((e.target as HTMLElement | null)?.closest?.("[data-te-ui]")) e.stopImmediatePropagation(); };
+    window.addEventListener("focusin", allowEditorFocus, true);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("focusout", onBlur);
-    return () => { document.removeEventListener("focusin", onFocus); document.removeEventListener("focusout", onBlur); };
+    return () => { window.removeEventListener("focusin", allowEditorFocus, true); document.removeEventListener("focusin", onFocus); document.removeEventListener("focusout", onBlur); };
   }, []);
 
   // the icon follows its field (scroll / resize / animation) while a field is active
@@ -135,6 +142,28 @@ export default function VirtualKeyboard() {
     setOpen((o) => !o);
     f.focus({ preventScroll: true });
   }, []);
+
+  const openEditor = () => {
+    const f = fieldRef.current;
+    if (!f) return;
+    setOpen(false);
+    setEditorText(f.value);
+    setEditorOpen(true);
+  };
+  const applyEditor = () => {
+    const f = fieldRef.current;
+    if (f) {
+      const proto = f instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      // single-line inputs cannot hold line breaks
+      const next = f instanceof HTMLInputElement ? editorText.replace(/\s*\n+\s*/g, " ") : editorText;
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(f, next);
+      f.dispatchEvent(new Event("input", { bubbles: true }));
+      f.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    setEditorOpen(false);
+    f?.focus({ preventScroll: true });
+  };
+  const cancelEditor = () => { setEditorOpen(false); fieldRef.current?.focus({ preventScroll: true }); };
 
   const press = (key: string) => {
     const f = fieldRef.current;
@@ -179,6 +208,56 @@ export default function VirtualKeyboard() {
       >
         <Keyboard className="w-3.5 h-3.5" />
       </button>
+      <button
+        type="button"
+        tabIndex={-1}
+        data-vk-ui
+        data-testid="text-editor-open"
+        aria-label="Text editor"
+        title={lang === "ar" ? "محرر النص الموسع" : lang === "fr" ? "Éditeur de texte étendu" : "Expanded text editor"}
+        {...guard}
+        onClick={openEditor}
+        style={{ position: "fixed", left: pos.x + (lang === "ar" ? 26 : -26), top: pos.y, zIndex: 100000, pointerEvents: "auto" }}
+        className="h-6 w-6 rounded-md border border-border bg-card/95 flex items-center justify-center shadow-sm hover:bg-secondary text-muted-foreground"
+      >
+        <Maximize2 className="w-3.5 h-3.5" />
+      </button>
+      {editorOpen && (
+        <div
+          data-vk-ui
+          data-te-ui
+          dir={dir}
+          {...guard}
+          onMouseDown={(e) => { e.nativeEvent.stopImmediatePropagation(); }}
+          style={{ position: "fixed", inset: 0, zIndex: 100002, pointerEvents: "auto", background: "rgba(0,0,0,.45)" }}
+          className="flex items-center justify-center p-3"
+        >
+          <div className="w-full max-w-2xl rounded-xl border border-border bg-background p-3 shadow-2xl">
+            <p className="mb-2 text-xs font-medium text-muted-foreground">
+              {(field.getAttribute("aria-label") || field.getAttribute("placeholder") || "") || (lang === "ar" ? "محرر النص" : lang === "fr" ? "Éditeur de texte" : "Text editor")}
+            </p>
+            <textarea
+              autoFocus
+              data-no-vk
+              data-testid="text-editor-area"
+              value={editorText}
+              onChange={(e) => setEditorText(e.target.value)}
+              onKeyDown={(e) => {
+                e.nativeEvent.stopImmediatePropagation();
+                if (e.key === "Escape") { e.preventDefault(); cancelEditor(); }
+                else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); applyEditor(); }
+              }}
+              rows={10}
+              dir="auto"
+              className="w-full min-h-[40vh] resize-y rounded-lg border border-border bg-background p-3 text-base"
+            />
+            <div className="mt-2 flex justify-end gap-2">
+              <button type="button" data-testid="text-editor-cancel" className="h-9 rounded-lg border border-border px-4 text-sm" onClick={cancelEditor}>{lang === "ar" ? "إلغاء" : lang === "fr" ? "Annuler" : "Cancel"}</button>
+              <button type="button" data-testid="text-editor-apply" className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground" onClick={applyEditor}>{lang === "ar" ? "تطبيق" : lang === "fr" ? "Appliquer" : "Apply"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {open && (
         <div
           data-vk-ui

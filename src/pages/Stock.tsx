@@ -502,7 +502,7 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
       )}
 
       <AddStockDialog open={addOpen} onOpenChange={setAddOpen} />
-      <ReportsDialog open={reportsOpen} onOpenChange={setReportsOpen} />
+      <ReportsDialog open={reportsOpen} onOpenChange={setReportsOpen} initialKind="movements" />
       <StockOperationDialog
         open={opsOpen}
         onOpenChange={setOpsOpen}

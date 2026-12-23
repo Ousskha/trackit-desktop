@@ -6,6 +6,7 @@ import { db, todayRange } from "@/lib/db";
 import { fmtMoney } from "@/lib/format";
 import { useT } from "@/hooks/use-t";
 import PageHeader from "@/components/ui/page-header";
+import PageReportButton from "@/components/PageReportButton";
 import StatCard from "@/components/ui/stat-card";
 import QuickActionsDrawer from "@/components/dashboard/QuickActionsDrawer";
 import DashActionTile from "@/components/dashboard/DashActionTile";
@@ -147,7 +148,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow={dateLabel} title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader eyebrow={dateLabel} title={t("title")} subtitle={t("subtitle")} action={<PageReportButton kind="cash" kinds={["cash", "sales", "profit"]} />} />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         <StatCard

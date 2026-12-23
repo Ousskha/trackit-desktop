@@ -19,18 +19,22 @@ const TXT = {
 const PRESETS: DateRangePreset[] = ["thisWeek", "thisMonth", "lastMonth", "last3months", "thisYear", "all", "custom"];
 
 const KINDS: Record<string, Record<ReportKind, string>> = {
-  ar: { sales: "المبيعات", purchases: "المشتريات", expenses: "المصاريف", debts: "الديون", profit: "الأرباح", parties: "الزبناء والموردون" },
-  fr: { sales: "Ventes", purchases: "Achats", expenses: "Dépenses", debts: "Dettes", profit: "Bénéfices", parties: "Clients & fournisseurs" },
-  en: { sales: "Sales", purchases: "Purchases", expenses: "Expenses", debts: "Debts", profit: "Profit", parties: "Customers & suppliers" },
+  ar: { sales: "المبيعات", purchases: "المشتريات", expenses: "المصاريف", debts: "الديون", profit: "الأرباح", parties: "الزبناء والموردون", statement: "كشف حساب", performance: "أداء المنتجات", cash: "الصندوق والمدفوعات", movements: "حركات المخزون" },
+  fr: { sales: "Ventes", purchases: "Achats", expenses: "Dépenses", debts: "Dettes", profit: "Bénéfices", parties: "Clients & fournisseurs", statement: "Relevé de compte", performance: "Performance produits", cash: "Caisse & paiements", movements: "Mouvements de stock" },
+  en: { sales: "Sales", purchases: "Purchases", expenses: "Expenses", debts: "Debts", profit: "Profit", parties: "Customers & suppliers", statement: "Statement", performance: "Product performance", cash: "Cash & payments", movements: "Stock movements" },
 };
 const FT: Record<string, Record<string, string>> = {
-  ar: { head: "تقرير مفصّل بمرشحات", all: "الكل", customer: "الزبون", supplier: "المورد", product: "المنتج", category: "الفئة", method: "طريقة الدفع", status: "الحالة", paid: "مدفوع", partial: "جزئي", unpaid: "غير مدفوع", cash: "نقداً", cheque: "شيك", transfer: "تحويل", go: "إنشاء التقرير المفصّل" },
-  fr: { head: "Rapport détaillé avec filtres", all: "Tous", customer: "Client", supplier: "Fournisseur", product: "Produit", category: "Catégorie", method: "Mode de paiement", status: "Statut", paid: "Payé", partial: "Partiel", unpaid: "Impayé", cash: "Espèces", cheque: "Chèque", transfer: "Virement", go: "Générer le rapport détaillé" },
-  en: { head: "Detailed report with filters", all: "All", customer: "Customer", supplier: "Supplier", product: "Product", category: "Category", method: "Payment method", status: "Status", paid: "Paid", partial: "Partial", unpaid: "Unpaid", cash: "Cash", cheque: "Cheque", transfer: "Transfer", go: "Generate detailed report" },
+  ar: { head: "تقرير مفصّل بمرشحات", pickParty: "اختر زبوناً أو مورداً", all: "الكل", customer: "الزبون", supplier: "المورد", product: "المنتج", category: "الفئة", method: "طريقة الدفع", status: "الحالة", paid: "مدفوع", partial: "جزئي", unpaid: "غير مدفوع", cash: "نقداً", cheque: "شيك", transfer: "تحويل", go: "إنشاء التقرير المفصّل" },
+  fr: { head: "Rapport détaillé avec filtres", all: "Tous", pickParty: "Choisissez un client ou un fournisseur", customer: "Client", supplier: "Fournisseur", product: "Produit", category: "Catégorie", method: "Mode de paiement", status: "Statut", paid: "Payé", partial: "Partiel", unpaid: "Impayé", cash: "Espèces", cheque: "Chèque", transfer: "Virement", go: "Générer le rapport détaillé" },
+  en: { head: "Detailed report with filters", pickParty: "Select a customer or a supplier", all: "All", customer: "Customer", supplier: "Supplier", product: "Product", category: "Category", method: "Payment method", status: "Status", paid: "Paid", partial: "Partial", unpaid: "Unpaid", cash: "Cash", cheque: "Cheque", transfer: "Transfer", go: "Generate detailed report" },
 };
 const ALL = "__all__";
 
-export default function ReportsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export default function ReportsDialog({ open, onOpenChange, initialKind, kinds, initialCustomerId, initialSupplierId, filteredOnly }: {
+  open: boolean; onOpenChange: (o: boolean) => void;
+  /** Page context: opens with this report preselected. */
+  initialKind?: ReportKind; kinds?: ReportKind[]; initialCustomerId?: number; initialSupplierId?: number; filteredOnly?: boolean;
+}) {
   const { lang, dir } = useLanguage();
   const t = TXT[lang];
   const [preset, setPreset] = useState<DateRangePreset>("thisMonth");
@@ -38,8 +42,8 @@ export default function ReportsDialog({ open, onOpenChange }: { open: boolean; o
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [kind, setKind] = useState<ReportKind>("sales");
-  const [fc, setFc] = useState(ALL), [fs, setFs] = useState(ALL), [fp, setFp] = useState(ALL), [fcat, setFcat] = useState(ALL), [fm, setFm] = useState(ALL), [fst, setFst] = useState(ALL);
+  const [kind, setKind] = useState<ReportKind>(initialKind || "sales");
+  const [fc, setFc] = useState(initialCustomerId ? String(initialCustomerId) : ALL), [fs, setFs] = useState(initialSupplierId ? String(initialSupplierId) : ALL), [fp, setFp] = useState(ALL), [fcat, setFcat] = useState(ALL), [fm, setFm] = useState(ALL), [fst, setFst] = useState(ALL);
   const ft = FT[lang] || FT.en;
   const customers = useLiveQuery(() => (open ? db.customers.toArray() : []), [open]) || [];
   const suppliers = useLiveQuery(() => (open ? db.suppliers.toArray() : []), [open]) || [];
@@ -55,8 +59,9 @@ export default function ReportsDialog({ open, onOpenChange }: { open: boolean; o
       customerId: fc === ALL ? undefined : Number(fc), supplierId: fs === ALL ? undefined : Number(fs), productId: fp === ALL ? undefined : Number(fp),
       category: fcat === ALL ? undefined : fcat, paymentMethod: fm === ALL ? "" : (fm as any), status: fst === ALL ? "all" : (fst as any),
     };
+    if (kind === "statement" && fc === ALL && fs === ALL) { setErr(ft.pickParty); return; }
     setBusy(true);
-    try { const s = await ensureSettings(); await showFilteredReport(s, lang, kind, filters); onOpenChange(false); } finally { setBusy(false); }
+    try { const s = await ensureSettings(); await showFilteredReport(s, lang, kind, filters); onOpenChange(false); } catch (e: any) { setErr(e?.message || String(e)); } finally { setBusy(false); }
   };
   const pick = (value: string, set: (v: string) => void, label: string, opts: { v: string; l: string }[]) => (
     <label className="text-xs space-y-1 block">{label}
@@ -88,11 +93,11 @@ export default function ReportsDialog({ open, onOpenChange }: { open: boolean; o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir={dir} className="max-w-xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>{t.title}</DialogTitle></DialogHeader>
-        <button type="button" disabled={busy} onClick={() => run("stock")} className="w-full text-start surface p-4 flex gap-3 items-start hover:bg-secondary/60 transition">
+        {!filteredOnly && <button type="button" disabled={busy} onClick={() => run("stock")} className="w-full text-start surface p-4 flex gap-3 items-start hover:bg-secondary/60 transition">
           <Boxes className="w-5 h-5 mt-0.5 shrink-0" />
           <span><b className="block">{t.stock}</b><span className="text-xs text-muted-foreground">{t.stockD}</span></span>
-        </button>
-        <div className="surface p-4 space-y-3">
+        </button>}
+        {!filteredOnly && <div className="surface p-4 space-y-3">
           <div className="flex gap-3 items-start">
             <CalendarRange className="w-5 h-5 mt-0.5 shrink-0" />
             <span><b className="block">{t.period}</b><span className="text-xs text-muted-foreground">{t.periodD}</span></span>
@@ -113,11 +118,11 @@ export default function ReportsDialog({ open, onOpenChange }: { open: boolean; o
           )}
           {err && <p className="text-xs text-destructive">{err}</p>}
           <Button className="w-full" disabled={busy} onClick={() => run("period")}><FileText className="w-4 h-4" /> {t.go}</Button>
-        </div>
+        </div>}
         <div className="surface p-4 space-y-3 overflow-y-auto" data-testid="filtered-reports">
           <b className="block">{ft.head}</b>
           <div className="flex flex-wrap gap-1.5">
-            {(Object.keys(KINDS.en) as ReportKind[]).map((k) => (
+            {((kinds || (Object.keys(KINDS.en) as ReportKind[])) as ReportKind[]).map((k) => (
               <button key={k} type="button" onClick={() => setKind(k)}
                 className={`px-3 h-8 rounded-full text-xs border transition ${kind === k ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-secondary"}`}>
                 {(KINDS[lang] || KINDS.en)[k]}
@@ -132,6 +137,7 @@ export default function ReportsDialog({ open, onOpenChange }: { open: boolean; o
             {pick(fm, setFm, ft.method, [{ v: "cash", l: ft.cash }, { v: "cheque", l: ft.cheque }, { v: "transfer", l: ft.transfer }])}
             {pick(fst, setFst, ft.status, [{ v: "paid", l: ft.paid }, { v: "partial", l: ft.partial }, { v: "unpaid", l: ft.unpaid }])}
           </div>
+          {err && <p className="text-xs text-destructive">{err}</p>}
           <Button className="w-full" disabled={busy} onClick={runFiltered} data-testid="run-filtered"><FileText className="w-4 h-4" /> {ft.go}</Button>
         </div>
       </DialogContent>

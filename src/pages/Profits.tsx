@@ -71,7 +71,7 @@ export default function Profits() {
   return (
     <div className="space-y-5">
       <PageHeader title={t("title")} subtitle={t("subtitle")} action={<Button variant="secondary" size="lg" onClick={() => setReportsOpen(true)}><FileText className="w-4 h-4" /> PDF</Button>} />
-      <ReportsDialog open={reportsOpen} onOpenChange={setReportsOpen} />
+      <ReportsDialog open={reportsOpen} onOpenChange={setReportsOpen} initialKind="profit" />
 
       <div className="flex justify-end">
         <DateRangeFilter value={range} onChange={setRange} />
