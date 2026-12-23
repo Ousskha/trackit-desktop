@@ -6,7 +6,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Printer, Download, X } from "lucide-react";
+import { Printer, Download, X, Share2, FileDown, MessageCircle } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { openPdfShare } from "@/lib/pdf-share";
+import { openWhatsApp } from "@/lib/doc-pdf";
+import { useLanguage } from "@/components/LanguageProvider";
 import { onInvoicePreview, type InvoicePreviewPayload } from "@/lib/invoice-preview";
 import { toast } from "sonner";
 import { printWindow } from "@/lib/platform";
@@ -28,6 +32,16 @@ export default function InvoicePreviewHost() {
     });
     return () => { off(); };
   }, []);
+
+  const { lang } = useLanguage();
+  const SH = ({ ar: { share: "مشاركة", pdf: "مشاركة PDF", text: "مشاركة نص" }, fr: { share: "Partager", pdf: "Partager le PDF", text: "Partager en texte" }, en: { share: "Share", pdf: "Share PDF", text: "Share as text" } } as const)[lang as "ar" | "fr" | "en"] || { share: "Share", pdf: "Share PDF", text: "Share as text" };
+  /** Plain-text version of whatever document is being previewed (works for every page/report). */
+  const docText = () => {
+    const raw = (iframeRef.current?.contentDocument?.body?.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+    return `${payload?.title || ""}\n\n${raw}`.slice(0, 3500);
+  };
+  const doSharePdf = () => payload && openPdfShare({ payload, message: payload.title });
+  const doShareText = () => openWhatsApp(docText());
 
   const doPrint = () => {
     printWindow(iframeRef.current?.contentWindow);
@@ -71,13 +85,24 @@ export default function InvoicePreviewHost() {
         <DialogHeader className="p-3 sm:p-4 border-b border-border pe-10 sm:pe-12">
           <DialogTitle className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pe-7 sm:pe-0">
             <span className="truncate">{payload?.title || t("previewFallbackTitle")}</span>
-            <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5 sm:flex sm:items-center shrink-0 w-full sm:w-auto">
+            <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5 sm:flex sm:items-center shrink-0 w-full sm:w-auto">
               <Button variant="hero" size="sm" className="min-w-0" onClick={doDownload} disabled={busy || !ready}>
                 <Download className="w-4 h-4" /> {busy ? "..." : t("downloadPdf")}
               </Button>
               <Button variant="secondary" size="sm" className="min-w-0" onClick={doPrint} disabled={busy || !ready}>
                 <Printer className="w-4 h-4" /> {t("print")}
               </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary" size="sm" className="min-w-0" disabled={busy || !ready} data-testid="preview-share">
+                    <Share2 className="w-4 h-4" /> {SH.share}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={doSharePdf}><FileDown className="w-4 h-4 me-2" /> {SH.pdf}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={doShareText}><MessageCircle className="w-4 h-4 me-2" /> {SH.text}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Button variant="ghost" size="icon" onClick={close}>
                 <X className="w-4 h-4" />
               </Button>

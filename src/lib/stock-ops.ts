@@ -152,7 +152,7 @@ export async function recordStockPurchase(input: StockPurchaseInput): Promise<{ 
     await db.movements.update(mvId, { docId, docNumber });
     result = { doc: { ...doc, id: docId }, invoiceNumber, duplicate: false };
   });
-  if (!result.duplicate) await logActivity("stock_in", `${result.doc.items[0].productName}: +${input.quantity} (${result.invoiceNumber})`);
+  if (!result.duplicate) await logActivity("stock_in", `${result.doc.items[0].productName}: +${input.quantity} (${result.invoiceNumber})`, { type: "stockdoc", id: result.doc.number });
   return result;
 }
 
@@ -369,7 +369,7 @@ export async function recordStockOperation(input: StockOperationInput): Promise<
     for (const id of movementIds) await db.movements.update(id, { docId, docNumber: number });
     result = { doc: { ...doc, id: docId }, duplicate: false };
   });
-  if (!result.duplicate) await logActivity("stock_operation", `${result.doc.number} ${input.kind}: ${result.doc.items.map((i) => `${i.productName}×${i.quantity}`).join(", ")}`);
+  if (!result.duplicate) await logActivity("stock_operation", `${result.doc.number} ${input.kind}: ${result.doc.items.map((i) => `${i.productName}×${i.quantity}`).join(", ")}`, { type: "stockdoc", id: result.doc.number });
   return result;
 }
 

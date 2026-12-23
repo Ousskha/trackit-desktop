@@ -101,7 +101,7 @@ export default function DebtPaymentDialog({ open, onOpenChange, debt, onSettled 
     setSaving(true);
     try {
       const { receiptNo, paymentId, applied } = await settleDebt(debt, value, paymentMethod);
-      await logActivity("debt_payment", `${receiptNo} — ${debt.name} — ${applied.toFixed(2)}`);
+      await logActivity("debt_payment", `${receiptNo} — ${debt.name} — ${applied.toFixed(2)}`, { type: "payment", id: paymentId });
       toast.success(`${t("settled")} ${receiptNo}`);
       onOpenChange(false);
       onSettled?.();

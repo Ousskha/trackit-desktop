@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { showFilteredReport, type ReportFilters, type ReportKind } from "@/lib/reports-filtered";
+import { db } from "@/lib/db";
 import { FileText, Boxes, CalendarRange } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -14,6 +18,18 @@ const TXT = {
 };
 const PRESETS: DateRangePreset[] = ["thisWeek", "thisMonth", "lastMonth", "last3months", "thisYear", "all", "custom"];
 
+const KINDS: Record<string, Record<ReportKind, string>> = {
+  ar: { sales: "المبيعات", purchases: "المشتريات", expenses: "المصاريف", debts: "الديون", profit: "الأرباح", parties: "الزبناء والموردون" },
+  fr: { sales: "Ventes", purchases: "Achats", expenses: "Dépenses", debts: "Dettes", profit: "Bénéfices", parties: "Clients & fournisseurs" },
+  en: { sales: "Sales", purchases: "Purchases", expenses: "Expenses", debts: "Debts", profit: "Profit", parties: "Customers & suppliers" },
+};
+const FT: Record<string, Record<string, string>> = {
+  ar: { head: "تقرير مفصّل بمرشحات", all: "الكل", customer: "الزبون", supplier: "المورد", product: "المنتج", category: "الفئة", method: "طريقة الدفع", status: "الحالة", paid: "مدفوع", partial: "جزئي", unpaid: "غير مدفوع", cash: "نقداً", cheque: "شيك", transfer: "تحويل", go: "إنشاء التقرير المفصّل" },
+  fr: { head: "Rapport détaillé avec filtres", all: "Tous", customer: "Client", supplier: "Fournisseur", product: "Produit", category: "Catégorie", method: "Mode de paiement", status: "Statut", paid: "Payé", partial: "Partiel", unpaid: "Impayé", cash: "Espèces", cheque: "Chèque", transfer: "Virement", go: "Générer le rapport détaillé" },
+  en: { head: "Detailed report with filters", all: "All", customer: "Customer", supplier: "Supplier", product: "Product", category: "Category", method: "Payment method", status: "Status", paid: "Paid", partial: "Partial", unpaid: "Unpaid", cash: "Cash", cheque: "Cheque", transfer: "Transfer", go: "Generate detailed report" },
+};
+const ALL = "__all__";
+
 export default function ReportsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { lang, dir } = useLanguage();
   const t = TXT[lang];
@@ -22,6 +38,34 @@ export default function ReportsDialog({ open, onOpenChange }: { open: boolean; o
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [kind, setKind] = useState<ReportKind>("sales");
+  const [fc, setFc] = useState(ALL), [fs, setFs] = useState(ALL), [fp, setFp] = useState(ALL), [fcat, setFcat] = useState(ALL), [fm, setFm] = useState(ALL), [fst, setFst] = useState(ALL);
+  const ft = FT[lang] || FT.en;
+  const customers = useLiveQuery(() => (open ? db.customers.toArray() : []), [open]) || [];
+  const suppliers = useLiveQuery(() => (open ? db.suppliers.toArray() : []), [open]) || [];
+  const prods = useLiveQuery(() => (open ? db.products.toArray() : []), [open]) || [];
+  const cats = useMemo(() => [...new Set(prods.map((p) => (p.category || "").trim()).filter(Boolean))].sort(), [prods]);
+
+  const runFiltered = async () => {
+    setErr("");
+    const r = preset === "custom" ? dateRangeFromInputs(from, to) : dateRangeFromInputs(...Object.values(dateRangePreset(preset as any)) as [string, string]);
+    if (!r) { setErr(t.bad); return; }
+    const filters: ReportFilters = {
+      start: r.start, end: r.end,
+      customerId: fc === ALL ? undefined : Number(fc), supplierId: fs === ALL ? undefined : Number(fs), productId: fp === ALL ? undefined : Number(fp),
+      category: fcat === ALL ? undefined : fcat, paymentMethod: fm === ALL ? "" : (fm as any), status: fst === ALL ? "all" : (fst as any),
+    };
+    setBusy(true);
+    try { const s = await ensureSettings(); await showFilteredReport(s, lang, kind, filters); onOpenChange(false); } finally { setBusy(false); }
+  };
+  const pick = (value: string, set: (v: string) => void, label: string, opts: { v: string; l: string }[]) => (
+    <label className="text-xs space-y-1 block">{label}
+      <Select value={value} onValueChange={set}>
+        <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value={ALL}>{ft.all}</SelectItem>{opts.map((o) => <SelectItem key={o.v} value={o.v}>{o.l}</SelectItem>)}</SelectContent>
+      </Select>
+    </label>
+  );
 
   const run = async (kind: "stock" | "period") => {
     setErr("");
@@ -42,7 +86,7 @@ export default function ReportsDialog({ open, onOpenChange }: { open: boolean; o
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir={dir} className="max-w-md">
+      <DialogContent dir={dir} className="max-w-xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>{t.title}</DialogTitle></DialogHeader>
         <button type="button" disabled={busy} onClick={() => run("stock")} className="w-full text-start surface p-4 flex gap-3 items-start hover:bg-secondary/60 transition">
           <Boxes className="w-5 h-5 mt-0.5 shrink-0" />
@@ -69,6 +113,26 @@ export default function ReportsDialog({ open, onOpenChange }: { open: boolean; o
           )}
           {err && <p className="text-xs text-destructive">{err}</p>}
           <Button className="w-full" disabled={busy} onClick={() => run("period")}><FileText className="w-4 h-4" /> {t.go}</Button>
+        </div>
+        <div className="surface p-4 space-y-3 overflow-y-auto" data-testid="filtered-reports">
+          <b className="block">{ft.head}</b>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(KINDS.en) as ReportKind[]).map((k) => (
+              <button key={k} type="button" onClick={() => setKind(k)}
+                className={`px-3 h-8 rounded-full text-xs border transition ${kind === k ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-secondary"}`}>
+                {(KINDS[lang] || KINDS.en)[k]}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {pick(fc, setFc, ft.customer, customers.map((c) => ({ v: String(c.id), l: c.name })))}
+            {pick(fs, setFs, ft.supplier, suppliers.map((c) => ({ v: String(c.id), l: c.name })))}
+            {pick(fp, setFp, ft.product, prods.slice(0, 500).map((c) => ({ v: String(c.id), l: c.name })))}
+            {pick(fcat, setFcat, ft.category, cats.map((c) => ({ v: c, l: c })))}
+            {pick(fm, setFm, ft.method, [{ v: "cash", l: ft.cash }, { v: "cheque", l: ft.cheque }, { v: "transfer", l: ft.transfer }])}
+            {pick(fst, setFst, ft.status, [{ v: "paid", l: ft.paid }, { v: "partial", l: ft.partial }, { v: "unpaid", l: ft.unpaid }])}
+          </div>
+          <Button className="w-full" disabled={busy} onClick={runFiltered} data-testid="run-filtered"><FileText className="w-4 h-4" /> {ft.go}</Button>
         </div>
       </DialogContent>
     </Dialog>

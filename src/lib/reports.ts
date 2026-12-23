@@ -5,7 +5,7 @@ import { dirOf, localeOf, type Lang } from "./i18n";
 /* ------------------------------------------------------------------ */
 /* labels (ar / fr / en)                                               */
 /* ------------------------------------------------------------------ */
-const L = {
+export const L = {
   ar: {
     cur: "د.م.", stockTitle: "تقرير المخزون", periodTitle: "تقرير الفترة", date: "التاريخ", period: "الفترة",
     all: "كل الفترات", n: "#", product: "المنتج", unit: "الوحدة", category: "الفئة", qty: "الكمية",
@@ -62,10 +62,10 @@ const L = {
   },
 };
 
-const esc = (v: unknown) =>
+export const esc = (v: unknown) =>
   String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-function fmt(lang: Lang) {
+export function fmt(lang: Lang) {
   const loc = localeOf(lang);
   const cur = L[lang].cur;
   const num = (n: number, d = 2) =>
@@ -80,7 +80,7 @@ function fmt(lang: Lang) {
   };
 }
 
-const CSS = `
+export const CSS = `
  body{font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;color:#18213e;font-size:9.5px;line-height:1.35;margin:0;padding:10mm 8mm}
  h1{font-size:19px;margin:0;color:#18213e}
  h2{font-size:12.5px;margin:0;padding:5px 8px;background:#18213e;color:#fff;border-radius:3px}
@@ -104,12 +104,12 @@ const CSS = `
  tr{page-break-inside:avoid}
 `;
 
-function head(s: Settings, lang: Lang, title: string, sub: string) {
+export function head(s: Settings, lang: Lang, title: string, sub: string) {
   const logo = s.logo ? `<img src="${s.logo}" alt=""/>` : "";
   return `<div class="top"><div><h1>${esc(title)}</h1><div class="meta">${esc(s.companyName || "Trackit")} · ${esc(sub)}</div></div>${logo}</div>`;
 }
 
-function payload(lang: Lang, title: string, filename: string, html: string): InvoicePreviewPayload {
+export function payload(lang: Lang, title: string, filename: string, html: string): InvoicePreviewPayload {
   return { title, html: `<style>${CSS}</style>${html}`, widthMm: 210, heightMm: 297, filename, dir: dirOf(lang), lang };
 }
 
@@ -170,8 +170,9 @@ export async function showPeriodReport(s: Settings, lang: Lang, start?: number, 
   const purchPaid = purchases.reduce((a: number, x: any) => a + (x.paid ?? x.total ?? 0), 0);
   const inQty = movements.filter((m: StockMovement) => m.stockAfter > m.stockBefore).reduce((a: number, m: StockMovement) => a + (m.stockAfter - m.stockBefore), 0);
   const outQty = movements.filter((m: StockMovement) => m.stockAfter < m.stockBefore).reduce((a: number, m: StockMovement) => a + (m.stockBefore - m.stockAfter), 0);
-  const payIn = payments.filter((p: any) => p.type === "customer").reduce((a: number, p: any) => a + p.amount, 0);
-  const payOut = payments.filter((p: any) => p.type === "supplier").reduce((a: number, p: any) => a + p.amount, 0);
+  const realPayments = payments.filter((p: any) => p.kind !== "return_credit"); // return credits move no cash
+  const payIn = realPayments.filter((p: any) => p.type === "customer").reduce((a: number, p: any) => a + p.amount, 0);
+  const payOut = realPayments.filter((p: any) => p.type === "supplier").reduce((a: number, p: any) => a + p.amount, 0);
 
   // purchases are grouped by invoice (groupId) so one invoice = one row
   const groups = new Map<string, any>();

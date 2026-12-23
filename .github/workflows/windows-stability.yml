@@ -46,6 +46,10 @@ jobs:
         shell: bash
         env: { N: "2000" }
         run: node e2e/perf.e2e.cjs
+      - name: Filtered reports and accounting
+        if: always()
+        shell: bash
+        run: node e2e/reports.e2e.cjs
       - name: Catalogue management
         if: always()
         shell: bash
