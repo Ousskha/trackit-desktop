@@ -283,7 +283,7 @@ export async function recordStockOperation(input: StockOperationInput): Promise<
         const soldLine = sale?.items.find((i) => i.productId === product.id);
         const boughtRow = purchaseRows.find((r) => r.productId === product.id);
         unitValue =
-          input.kind === "customer_return" ? soldLine?.unitSellPrice ?? (product.lastPurchasePrice || 0) + (product.marginNormal || 0)
+          input.kind === "customer_return" ? (soldLine ? round(soldLine.unitSellPrice * (sale && sale.discount && sale.subtotal ? sale.total / sale.subtotal : 1)) : undefined) ?? (product.lastPurchasePrice || 0) + (product.marginNormal || 0)
           : input.kind === "supplier_return" ? boughtRow?.unitPrice ?? product.lastPurchasePrice ?? 0
           : product.lastPurchasePrice ?? 0;
       }

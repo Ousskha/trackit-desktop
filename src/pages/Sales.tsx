@@ -108,6 +108,9 @@ export function NewSale() {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [paid, setPaid] = useState("");
   const [note, setNote] = useState("");
+  const [discountInput, setDiscountInput] = useState("");
+  const [discountPct, setDiscountPct] = useState(false);
+  const submitLock = useRef(false);
   const [defaultPriceType, setDefaultPriceType] = useState<PriceTier>("normal");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [docType, setDocType] = useState<DocType>("ticket");
@@ -202,6 +205,8 @@ export function NewSale() {
       setCustomerId(sale.customerId ? String(sale.customerId) : "");
       setPaymentMethod(sale.paymentMethod || "cash");
       setNote(sale.note || "");
+      setDiscountInput(sale.discount ? String(sale.discount) : "");
+      setDiscountPct(false);
       setSaleDate(toDateInput(sale.date));
       const remaining = Math.max(0, sale.total - sale.paid);
       setPaymentStatus(remaining <= 0.001 ? "full" : sale.paid > 0.001 ? "partial" : "credit");
@@ -218,6 +223,7 @@ export function NewSale() {
     setPaid("");
     setCustomerId("");
     setNote("");
+    setDiscountInput("");
     setPaymentStatus("full");
     setSaleDate(todayDateInput());
   }, [editId]);
@@ -229,6 +235,7 @@ export function NewSale() {
     setPaid("");
     setCustomerId("");
     setNote("");
+    setDiscountInput("");
     setPaymentStatus("full");
     setSaleDate(todayDateInput());
     nav("/history");
@@ -373,8 +380,12 @@ export function NewSale() {
     });
   }, [lines]);
 
-  const total = computed.reduce((a, c) => a + c.lineTotal, 0);
-  const profit = computed.reduce((a, c) => a + c.lineProfit, 0);
+  const subtotal = computed.reduce((a, c) => a + c.lineTotal, 0);
+  const rawDiscount = Math.max(0, parseFloat(discountInput) || 0);
+  const discount = Math.round(Math.min(subtotal, discountPct ? (subtotal * Math.min(100, rawDiscount)) / 100 : rawDiscount) * 100) / 100;
+  const total = Math.round((subtotal - discount) * 100) / 100;
+  /** Profit is net of the invoice discount. */
+  const profit = computed.reduce((a, c) => a + c.lineProfit, 0) - discount;
   const itemsCount = computed.reduce((a, c) => a + c.quantity, 0);
 
   /** Updates the confirmed sale being edited. */
@@ -413,6 +424,10 @@ export function NewSale() {
         : paymentStatus === "credit"
         ? 0
         : Math.min(total, Math.max(0, parseFloat(paid) || 0));
+    if (!customerId && total - finalPaid > 0.001) {
+      toast.error(t("customerRequiredDebt"));
+      return;
+    }
     const dateTs = saleDate ? new Date(`${saleDate}T12:00:00`).getTime() : editing.date;
     const custId = customerId ? Number(customerId) : undefined;
     const custName = customers.find((c) => c.id === custId)?.name;
@@ -450,6 +465,8 @@ export function NewSale() {
           customerName: custName || editing.customerName,
           items,
           total,
+          subtotal: discount > 0 ? subtotal : undefined,
+          discount: discount > 0 ? discount : undefined,
           paid: finalPaid,
           profit,
           note: note.trim() || undefined,
@@ -495,6 +512,25 @@ export function NewSale() {
       await saveEdit(printAfter);
       return;
     }
+    if (submitLock.current) return;
+    submitLock.current = true;
+    try {
+      await submitNew(printAfter);
+    } finally {
+      submitLock.current = false;
+    }
+  };
+
+  const submitNew = async (printAfter: boolean) => {
+    const saleDateInput = saleDate;
+    if (!customerId && total - (paymentStatus === "full" ? total : paymentStatus === "credit" ? 0 : Math.min(total, Math.max(0, parseFloat(paid) || 0))) > 0.001) {
+      toast.error(t("customerRequiredDebt"));
+      return;
+    }
+    if (rawDiscount > 0 && !discountPct && rawDiscount > subtotal + 0.001) {
+      toast.error(t("discountTooBig"));
+      return;
+    }
     if (lines.length === 0) {
       toast.error(t("addProductError"));
       return;
@@ -530,7 +566,7 @@ export function NewSale() {
         : Math.min(total, Math.max(0, parseFloat(paid) || 0));
 
     const actor = await movementActor();
-    const saleDate = Date.now();
+    const saleTs = !saleDateInput || saleDateInput === todayDateInput() ? Date.now() : new Date(`${saleDateInput}T12:00:00`).getTime();
 
     let invoiceNumber = "";
     let saleId = 0;
@@ -549,9 +585,11 @@ export function NewSale() {
         const id = await db.sales.add({
           customerId: custId,
           customerName: custName,
-          date: saleDate,
+          date: saleTs,
           items,
           total,
+          subtotal: discount > 0 ? subtotal : undefined,
+          discount: discount > 0 ? discount : undefined,
           paid: finalPaid,
           profit,
           note: note.trim() || undefined,
@@ -571,7 +609,7 @@ export function NewSale() {
             type: "sale",
             quantity: c.quantity,
             unitCost: c.purchaseBase,
-            date: saleDate,
+            date: saleTs,
             refType: "sale",
             refId: id,
             reference: invoiceNumber,
@@ -599,8 +637,11 @@ export function NewSale() {
     setLines([]);
     setPaid("");
     setCustomerId("");
+    setNote("");
+    setDiscountInput("");
     setPaymentStatus("full");
     setSearch("");
+    setSaleDate(todayDateInput());
   };
 
   // Keep the F10 shortcut pointing at the latest `submit` (see submitRef above).
@@ -801,6 +842,39 @@ export function NewSale() {
               <span>{t("itemsCountLabel")}</span>
               <span className="num">{computed.length} · {computed.reduce((a, c) => a + c.quantity, 0)}</span>
             </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground shrink-0">{t("discountLabel")}</span>
+              <input
+                type="number" inputMode="decimal" min="0" step="any"
+                value={discountInput}
+                onChange={(e) => setDiscountInput(e.target.value)}
+                placeholder="0"
+                aria-label={t("discountLabel")}
+                data-testid="sale-discount"
+                className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs num"
+              />
+              <button type="button" onClick={() => setDiscountPct((v) => !v)} data-testid="sale-discount-mode"
+                className="h-8 w-9 shrink-0 rounded-lg border border-border text-[11px] font-semibold hover:border-primary/40">
+                {discountPct ? "%" : "DH"}
+              </button>
+            </div>
+            <input
+              type="text" value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder={t("notePlaceholder")} aria-label={t("noteLabel")} data-testid="sale-note"
+              className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
+            />
+            {discount > 0 && (
+              <>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{t("subtotalLabel")}</span>
+                  <span className="num" data-testid="sale-subtotal">{fmtMoney(subtotal)}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{t("discountLabel")}</span>
+                  <span className="num">-{fmtMoney(discount)}</span>
+                </div>
+              </>
+            )}
             <div className="flex items-center justify-between text-sm font-semibold">
               <span>{t("totalLabel")}</span>
               <span className="num">{fmtMoney(total)}</span>

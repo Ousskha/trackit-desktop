@@ -85,6 +85,9 @@ export function NewPurchase() {
   const [lines, setLines] = useState<PurchaseLine[]>([]);
   const [paid, setPaid] = useState("");
   const [note, setNote] = useState("");
+  const [discountInput, setDiscountInput] = useState("");
+  const [discountPct, setDiscountPct] = useState(false);
+  const submitLock = useRef(false);
   const [supplierOpen, setSupplierOpen] = useState(false);
   const [productOpen, setProductOpen] = useState(false);
   const settings = useSettings();
@@ -167,6 +170,9 @@ export function NewPurchase() {
       setSupplierId(first.supplierId ? String(first.supplierId) : "");
       setPaymentMethod(first.paymentMethod || "cash");
       setNote(first.note || "");
+      const rowDiscount = rows.reduce((a, r) => a + (r.discount || 0), 0);
+      setDiscountInput(rowDiscount > 0 ? String(Math.round(rowDiscount * 100) / 100) : "");
+      setDiscountPct(false);
       setPurchaseDate(toDateInput(first.date));
       setPaymentStatus(remaining <= 0.001 ? "full" : paidTotal > 0.001 ? "partial" : "credit");
       setPaid(paidTotal ? String(paidTotal) : "");
@@ -182,6 +188,7 @@ export function NewPurchase() {
     setPaid("");
     setSupplierId("");
     setNote("");
+    setDiscountInput("");
     setPaymentStatus("full");
     setPurchaseDate(todayDateInput());
   }, [editId]);
@@ -193,16 +200,29 @@ export function NewPurchase() {
     setPaid("");
     setSupplierId("");
     setNote("");
+    setDiscountInput("");
     setPaymentStatus("full");
     setPurchaseDate(todayDateInput());
     nav("/history?tab=purchases");
   };
 
-  const computed = useMemo(
-    () => lines.map((line) => ({ ...line, lineTotal: line.quantity * line.unitPrice })),
+  const grossLines = useMemo(
+    () => lines.map((line) => ({ ...line, lineGross: line.quantity * line.unitPrice })),
     [lines],
   );
-  const total = computed.reduce((sum, line) => sum + line.lineTotal, 0);
+  const subtotal = grossLines.reduce((sum, line) => sum + line.lineGross, 0);
+  const rawDiscount = Math.max(0, parseFloat(discountInput) || 0);
+  const discount = Math.round(Math.min(subtotal, discountPct ? (subtotal * Math.min(100, rawDiscount)) / 100 : rawDiscount) * 100) / 100;
+  /** Each line carries its proportional share of the invoice discount (last line takes the rounding remainder). */
+  const computed = useMemo(() => {
+    let left = discount;
+    return grossLines.map((line, i) => {
+      const share = i === grossLines.length - 1 ? left : Math.round(((subtotal > 0 ? (line.lineGross / subtotal) * discount : 0)) * 100) / 100;
+      left = Math.round((left - share) * 100) / 100;
+      return { ...line, lineDiscount: share, lineTotal: Math.round((line.lineGross - share) * 100) / 100 };
+    });
+  }, [grossLines, discount, subtotal]);
+  const total = Math.round((subtotal - discount) * 100) / 100;
   const itemsCount = computed.reduce((sum, line) => sum + line.quantity, 0);
 
   const categories = useMemo(() => {
@@ -280,6 +300,10 @@ export function NewPurchase() {
         : paymentStatus === "credit"
         ? 0
         : Math.min(total, Math.max(0, parseFloat(paid) || 0));
+    if (!supplierId && total - finalPaid > 0.001) {
+      toast.error(t("supplierRequiredDebt"));
+      return;
+    }
     const dateTs = purchaseDate ? new Date(`${purchaseDate}T12:00:00`).getTime() : editing.date;
     const supId = supplierId ? Number(supplierId) : undefined;
     const supName = suppliers.find((s) => s.id === supId)?.name || "—";
@@ -326,6 +350,7 @@ export function NewPurchase() {
             quantity: line.quantity,
             unitPrice: line.unitPrice,
             total: line.lineTotal,
+            discount: line.lineDiscount > 0 ? line.lineDiscount : undefined,
             paid: linePaid,
             date: dateTs,
             invoiceNumber: editing.invoiceNumber,
@@ -382,11 +407,12 @@ export function NewPurchase() {
           total,
           paid: finalPaid,
           note: note.trim() || undefined,
+          discount: discount > 0 ? discount : undefined,
           items: computed.map((line) => ({
             productName: line.product.name,
             quantity: line.quantity,
             unitPrice: line.unitPrice,
-            lineTotal: line.lineTotal,
+            lineTotal: line.lineGross,
           })),
         },
         s,
@@ -410,6 +436,24 @@ export function NewPurchase() {
       await saveEdit(printAfter);
       return;
     }
+    if (submitLock.current) return;
+    submitLock.current = true;
+    try {
+      await submitNew(printAfter);
+    } finally {
+      submitLock.current = false;
+    }
+  };
+
+  const submitNew = async (printAfter: boolean) => {
+    if (!supplierId && total - (paymentStatus === "full" ? total : paymentStatus === "credit" ? 0 : Math.min(total, Math.max(0, parseFloat(paid) || 0))) > 0.001) {
+      toast.error(t("supplierRequiredDebt"));
+      return;
+    }
+    if (rawDiscount > 0 && !discountPct && rawDiscount > subtotal + 0.001) {
+      toast.error(t("discountTooBig"));
+      return;
+    }
     if (computed.length === 0) {
       toast.error(t("addProductError"));
       return;
@@ -426,7 +470,7 @@ export function NewPurchase() {
         : paymentStatus === "credit"
         ? 0
         : Math.min(total, Math.max(0, parseFloat(paid) || 0));
-    const date = Date.now();
+    const date = !purchaseDate || purchaseDate === todayDateInput() ? Date.now() : new Date(`${purchaseDate}T12:00:00`).getTime();
     const actor = await movementActor();
 
     let invoiceNumber = "";
@@ -455,6 +499,7 @@ export function NewPurchase() {
             quantity: line.quantity,
             unitPrice: line.unitPrice,
             total: line.lineTotal,
+            discount: line.lineDiscount > 0 ? line.lineDiscount : undefined,
             paid: linePaid,
             date,
             groupId,
@@ -503,11 +548,12 @@ export function NewPurchase() {
           total,
           paid: finalPaid,
           note: note.trim() || undefined,
+          discount: discount > 0 ? discount : undefined,
           items: computed.map((line) => ({
             productName: line.product.name,
             quantity: line.quantity,
             unitPrice: line.unitPrice,
-            lineTotal: line.lineTotal,
+            lineTotal: line.lineGross,
           })),
         },
         s,
@@ -517,8 +563,11 @@ export function NewPurchase() {
     setLines([]);
     setPaid("");
     setSupplierId("");
+    setNote("");
+    setDiscountInput("");
     setPaymentStatus("full");
     setSearch("");
+    setPurchaseDate(todayDateInput());
   };
 
 
@@ -703,12 +752,51 @@ export function NewPurchase() {
           <div className="border-t border-border p-3 space-y-2 shrink-0">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>{t("subtotalLabel")}</span>
-              <span className="num">{fmtMoney(total)}</span>
+              <span className="num" data-testid="purchase-subtotal">{fmtMoney(subtotal)}</span>
             </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground shrink-0">{t("discountLabel")}</span>
+              <input
+                type="number" inputMode="decimal" min="0" step="any"
+                value={discountInput}
+                onChange={(e) => setDiscountInput(e.target.value)}
+                placeholder="0"
+                aria-label={t("discountLabel")}
+                data-testid="purchase-discount"
+                className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs num"
+              />
+              <button type="button" onClick={() => setDiscountPct((v) => !v)}
+                className="h-8 w-9 shrink-0 rounded-lg border border-border text-[11px] font-semibold hover:border-primary/40">
+                {discountPct ? "%" : "DH"}
+              </button>
+            </div>
+            {discount > 0 && (
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{t("discountLabel")}</span>
+                <span className="num">-{fmtMoney(discount)}</span>
+              </div>
+            )}
+            <input
+              type="text" value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder={t("notePlaceholder")} aria-label={t("noteLabel")} data-testid="purchase-note"
+              className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
+            />
             <div className="flex items-center justify-between text-sm font-semibold">
               <span>{t("totalLabel")}</span>
-              <span className="num">{fmtMoney(total)}</span>
+              <span className="num" data-testid="purchase-total">{fmtMoney(total)}</span>
             </div>
+            {computed.length > 0 && (
+              <>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{t("paid")}</span>
+                  <span className="num">{fmtMoney(effectivePaid)}</span>
+                </div>
+                <div className={`flex items-center justify-between text-xs font-medium ${total - effectivePaid > 0.001 ? "text-destructive" : "text-muted-foreground"}`}>
+                  <span>{t("remainingLabel")}</span>
+                  <span className="num">{fmtMoney(Math.max(0, total - effectivePaid))}</span>
+                </div>
+              </>
+            )}
 
             <div className="grid grid-cols-3 gap-1">
               {methods.map((m) => (
@@ -823,7 +911,7 @@ function PurchaseCartItem({
   onUnitPrice,
   onRemove,
 }: {
-  line: PurchaseLine & { lineTotal: number };
+  line: PurchaseLine & { lineTotal: number; lineGross?: number; lineDiscount?: number };
   onQty: (q: number) => void;
   onUnitPrice: (p: number) => void;
   onRemove: () => void;
@@ -884,7 +972,7 @@ function PurchaseCartItem({
           {fmtMoney(line.unitPrice || 0)}
         </button>
 
-        <p className="text-end text-xs font-semibold tabular-nums truncate">{fmtMoney(line.lineTotal)}</p>
+        <p className="text-end text-xs font-semibold tabular-nums truncate">{fmtMoney(line.lineGross ?? line.lineTotal)}</p>
 
         <button
           type="button"

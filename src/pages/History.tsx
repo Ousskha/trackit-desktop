@@ -55,6 +55,7 @@ type PurchaseGroup = {
   total: number;
   paid: number;
   note?: string;
+  discount?: number;
   paymentMethod?: PaymentMethod;
   items: { productId: number; productName: string; quantity: number; unitPrice: number; lineTotal: number }[];
 };
@@ -158,6 +159,7 @@ const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }:
         total: group.total,
         paid: group.paid,
         note: group.note,
+        discount: group.discount,
         paymentMethod: group.paymentMethod,
         items: group.items,
       },
@@ -176,6 +178,7 @@ const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }:
       total: group.total,
       paid: group.paid,
       note: group.note,
+      discount: group.discount,
       paymentMethod: group.paymentMethod,
       items: group.items,
     };
@@ -334,11 +337,12 @@ export default function History() {
       const key = p.groupId ? `g${p.groupId}` : `s${p.id}`;
       const productName = productById.get(p.productId) || "?";
       const supplierName = supplierById.get(p.supplierId) || t("supplierFallback");
-      const item = { productId: p.productId, productName, quantity: p.quantity, unitPrice: p.unitPrice, lineTotal: p.total };
+      const item = { productId: p.productId, productName, quantity: p.quantity, unitPrice: p.unitPrice, lineTotal: p.total + (p.discount || 0) };
       const existing = map.get(key);
       if (existing) {
         existing.total += p.total;
         existing.paid += p.paid;
+        existing.discount = (existing.discount || 0) + (p.discount || 0);
         existing.items.push(item);
         if (!existing.invoiceNumber && p.invoiceNumber) existing.invoiceNumber = p.invoiceNumber;
         if (!existing.supplierId && p.supplierId) existing.supplierId = p.supplierId;
@@ -353,6 +357,7 @@ export default function History() {
           total: p.total,
           paid: p.paid,
           note: p.note,
+          discount: p.discount || 0,
           paymentMethod: p.paymentMethod,
           items: [item],
         });

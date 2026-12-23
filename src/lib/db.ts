@@ -40,6 +40,8 @@ export interface PurchaseBatch {
   invoiceNumber?: string;
   /** Cached remaining balance (total - paid). */
   remaining?: number;
+  /** This row's share of the invoice discount (row total is already net of it). */
+  discount?: number;
   /** How the supplier was paid: cash, cheque, or bank transfer. */
   paymentMethod?: PaymentMethod;
 }
@@ -61,6 +63,10 @@ export interface Sale {
   sellerName?: string;
   /** Cached remaining balance (total - paid). Indexed for fast unpaid queries. */
   remaining?: number;
+  /** Sum of the lines before the invoice discount. `total` is always the amount actually due. */
+  subtotal?: number;
+  /** Invoice discount (amount). total = subtotal - discount; profit is already net of it. */
+  discount?: number;
   /** How the customer paid: cash, cheque, or bank transfer. */
   paymentMethod?: PaymentMethod;
 }

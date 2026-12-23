@@ -139,7 +139,7 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
       for (const it of d.items) {
         if (!itemMatch(it.productId)) continue;
         const line = sale?.items.find((i) => i.productId === it.productId);
-        const sell = line?.unitSellPrice ?? it.unitValue, cost = line?.unitPurchasePrice ?? products.find((p) => p.id === it.productId)?.lastPurchasePrice ?? 0;
+        const disc = sale && sale.discount && sale.subtotal ? sale.total / sale.subtotal : 1; const sell = line ? line.unitSellPrice * disc : it.unitValue, cost = line?.unitPurchasePrice ?? products.find((p) => p.id === it.productId)?.lastPurchasePrice ?? 0;
         retValue += it.quantity * sell;
         retProfit += it.condition === "damaged" ? it.quantity * sell : it.quantity * (sell - cost); // damaged goods are a loss, resalable ones just undo the margin
       }

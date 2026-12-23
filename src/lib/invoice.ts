@@ -370,6 +370,9 @@ type TicketModel = {
   note?: string;
   seller?: string;
   cashLabel?: string;
+  /** Invoice discount: when > 0 the ticket shows subtotal and discount above the total. */
+  discount?: number;
+  subtotal?: number;
 };
 
 function ticketHtml(m: TicketModel) {
@@ -403,7 +406,10 @@ function ticketHtml(m: TicketModel) {
     )
     .join("");
 
-  const totalBar = `<div class="tk-total"><span>${tDoc(lang, "grandTotal")} :</span><b class="num">${moneyPlain(m.total)} ${esc(curOf(s, lang))}</b></div>`;
+  const discBar = (m.discount || 0) > 0.001
+    ? `<div style="display:flex;justify-content:space-between;font-size:11px;padding:1px 2px"><span>${tDoc(lang, "subtotal")}</span><b class="num">${moneyPlain(m.subtotal ?? m.total + (m.discount || 0))}</b></div><div style="display:flex;justify-content:space-between;font-size:11px;padding:1px 2px"><span>${tDoc(lang, "discount")}</span><b class="num">-${moneyPlain(m.discount || 0)}</b></div>`
+    : "";
+  const totalBar = `${discBar}<div class="tk-total"><span>${tDoc(lang, "grandTotal")} :</span><b class="num">${moneyPlain(m.total)} ${esc(curOf(s, lang))}</b></div>`;
   const st = ST_TXT[lang] || ST_TXT.en;
   const cur = esc(curOf(s, lang));
   const kind = remaining <= 0.001 ? "paid" : m.paid > 0.001 ? "partial" : "debt";
@@ -548,7 +554,8 @@ function saleA4Html(sale: Sale, s: Settings, lang: Lang) {
   const statusBox = p.showRemainingBalance ? `<div class="box"><b>${tDoc(lang, "status")}</b>${remaining > 0.001 ? `${tDoc(lang, "remaining")}: ${fmoney(lang, remaining)}` : tDoc(lang, "fullyPaid")}</div>` : "";
   const pmBox = (p.showPaymentMethod && sale.paymentMethod) ? `<div class="box"><b>${tDoc(lang, "paymentMethod")}</b>${esc(pmLabel(lang, sale.paymentMethod))}</div>` : "";
   // Totals: ONE total (no duplicated subtotal), then what was paid, then what remains.
-  const grandRow = p.showGrandTotal ? `<tr class="grand"><td>${tDoc(lang, "grandTotal")}</td><td>${fmoney(lang, sale.total)}</td></tr>` : "";
+  const discRows = (sale.discount || 0) > 0.001 ? `<tr><td>${tDoc(lang, "subtotal")}</td><td>${fmoney(lang, sale.subtotal ?? sale.total + (sale.discount || 0))}</td></tr><tr><td>${tDoc(lang, "discount")}</td><td>-${fmoney(lang, sale.discount || 0)}</td></tr>` : "";
+  const grandRow = p.showGrandTotal ? `${discRows}<tr class="grand"><td>${tDoc(lang, "grandTotal")}</td><td>${fmoney(lang, sale.total)}</td></tr>` : "";
   const paidRow = p.showPaidAmount ? `<tr class="paid"><td>${tDoc(lang, "paid")}</td><td>${fmoney(lang, sale.paid)}</td></tr>` : "";
   const debtRow = (p.showRemainingBalance && remaining > 0.001) ? `<tr class="debt"><td>${tDoc(lang, "remaining")}</td><td>${fmoney(lang, remaining)}</td></tr>` : "";
   const stamp = p.showRemainingBalance
@@ -589,7 +596,7 @@ function saleTicketHtml(sale: Sale, s: Settings, lang: Lang) {
   return ticketHtml({
     lang, s, p: getDocFieldPrefs(), title: tDoc(lang, "saleTicket"), ref: sale.invoiceNumber || `#${sale.id}`, ts: sale.date,
     partyLabel: tDoc(lang, "customer"), party: sale.customerName || tDoc(lang, "cashCustomer"), cashLabel: tDoc(lang, "cashCustomer"), seller: sale.sellerName,
-    lines: saleLines(sale), total: sale.total, paid: sale.paid, pm: sale.paymentMethod,
+    lines: saleLines(sale), total: sale.total, paid: sale.paid, pm: sale.paymentMethod, discount: sale.discount, subtotal: sale.subtotal, note: sale.note,
   });
 }
 
@@ -629,6 +636,8 @@ export type PurchaseInvoiceData = {
   total: number;
   paid: number;
   note?: string;
+  /** Invoice discount (total is already net of it). */
+  discount?: number;
   items: { productName: string; quantity: number; unitPrice: number; lineTotal: number }[];
   paymentMethod?: PaymentMethod;
 };
@@ -651,7 +660,8 @@ function purchaseA4Html(data: PurchaseInvoiceData, s: Settings, lang: Lang) {
   const statusBox = p.showRemainingBalance ? `<div class="box"><b>${tDoc(lang, "status")}</b>${remaining > 0.001 ? `${tDoc(lang, "remaining")}: ${fmoney(lang, remaining)}` : tDoc(lang, "fullyPaid")}</div>` : "";
   const pmBox = (p.showPaymentMethod && data.paymentMethod) ? `<div class="box"><b>${tDoc(lang, "paymentMethod")}</b>${esc(pmLabel(lang, data.paymentMethod))}</div>` : "";
   // Totals: ONE total (no duplicated subtotal), then what was paid, then what remains.
-  const grandRow = p.showGrandTotal ? `<tr class="grand"><td>${tDoc(lang, "grandTotal")}</td><td>${fmoney(lang, data.total)}</td></tr>` : "";
+  const discRows = (data.discount || 0) > 0.001 ? `<tr><td>${tDoc(lang, "subtotal")}</td><td>${fmoney(lang, data.total + (data.discount || 0))}</td></tr><tr><td>${tDoc(lang, "discount")}</td><td>-${fmoney(lang, data.discount || 0)}</td></tr>` : "";
+  const grandRow = p.showGrandTotal ? `${discRows}<tr class="grand"><td>${tDoc(lang, "grandTotal")}</td><td>${fmoney(lang, data.total)}</td></tr>` : "";
   const paidRow = p.showPaidAmount ? `<tr class="paid"><td>${tDoc(lang, "paid")}</td><td>${fmoney(lang, data.paid)}</td></tr>` : "";
   const debtRow = (p.showRemainingBalance && remaining > 0.001) ? `<tr class="debt"><td>${tDoc(lang, "remaining")}</td><td>${fmoney(lang, remaining)}</td></tr>` : "";
   const stamp = p.showRemainingBalance
@@ -692,7 +702,7 @@ function purchaseTicketHtml(data: PurchaseInvoiceData, s: Settings, lang: Lang) 
   return ticketHtml({
     lang, s, p: getDocFieldPrefs(), title: tDoc(lang, "purchaseTicket"), ref: data.invoiceNumber || `#${data.id}`, ts: data.date,
     partyLabel: tDoc(lang, "supplier"), party: data.supplierName,
-    lines: purchaseLines(data), total: data.total, paid: data.paid, pm: data.paymentMethod, note: data.note,
+    lines: purchaseLines(data), total: data.total, paid: data.paid, pm: data.paymentMethod, note: data.note, discount: data.discount,
   });
 }
 
@@ -830,6 +840,7 @@ export function saleWhatsAppText(sale: Sale, s: Settings, lang: Lang): string {
     lines.push(`• ${item.productName} × ${item.quantity} = ${fmoney(lang, item.lineTotal)}`);
   }
   lines.push("");
+  if ((sale.discount || 0) > 0.001) lines.push(`${tDoc(lang, "discount")}: -${fmoney(lang, sale.discount || 0)}`);
   lines.push(`${tDoc(lang, "grandTotal")}: ${fmoney(lang, sale.total)}`);
   lines.push(`${tDoc(lang, "paid")}: ${fmoney(lang, sale.paid)}`);
   const remaining = sale.total - sale.paid;
@@ -853,6 +864,7 @@ export function purchaseWhatsAppText(data: PurchaseInvoiceData, s: Settings, lan
     lines.push(`• ${item.productName} × ${item.quantity} = ${fmoney(lang, item.lineTotal)}`);
   }
   lines.push("");
+  if ((data.discount || 0) > 0.001) lines.push(`${tDoc(lang, "discount")}: -${fmoney(lang, data.discount || 0)}`);
   lines.push(`${tDoc(lang, "grandTotal")}: ${fmoney(lang, data.total)}`);
   lines.push(`${tDoc(lang, "paid")}: ${fmoney(lang, data.paid)}`);
   const remaining = data.total - data.paid;
