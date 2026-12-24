@@ -101,10 +101,17 @@ export default function VirtualKeyboard() {
     };
     // a Radix dialog's focus trap must not pull focus out of the editor popup
     const allowEditorFocus = (e: FocusEvent) => { if ((e.target as HTMLElement | null)?.closest?.("[data-te-ui]")) e.stopImmediatePropagation(); };
+    // ...and must not pull it back when focus moves from the dialog field into the editor (or back out)
+    const allowEditorFocusOut = (e: FocusEvent) => {
+      const to = e.relatedTarget as HTMLElement | null;
+      const from = e.target as HTMLElement | null;
+      if (to?.closest?.("[data-te-ui]") || from?.closest?.("[data-te-ui]")) e.stopImmediatePropagation();
+    };
+    window.addEventListener("focusout", allowEditorFocusOut, true);
     window.addEventListener("focusin", allowEditorFocus, true);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("focusout", onBlur);
-    return () => { window.removeEventListener("focusin", allowEditorFocus, true); document.removeEventListener("focusin", onFocus); document.removeEventListener("focusout", onBlur); };
+    return () => { window.removeEventListener("focusin", allowEditorFocus, true); window.removeEventListener("focusout", allowEditorFocusOut, true); document.removeEventListener("focusin", onFocus); document.removeEventListener("focusout", onBlur); };
   }, []);
 
   // the icon follows its field (scroll / resize / animation) while a field is active
@@ -155,7 +162,7 @@ export default function VirtualKeyboard() {
     if (f) {
       const proto = f instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       // single-line inputs cannot hold line breaks
-      const next = f instanceof HTMLInputElement ? editorText.replace(/\s*\n+\s*/g, " ") : editorText;
+      const next = f instanceof HTMLInputElement ? editorText.replace(/\s*\n+\s*$/, "").replace(/^\s*\n+\s*/, "").replace(/\s*\n+\s*/g, " ") : editorText;
       Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(f, next);
       f.dispatchEvent(new Event("input", { bubbles: true }));
       f.dispatchEvent(new Event("change", { bubbles: true }));
@@ -234,6 +241,7 @@ export default function VirtualKeyboard() {
         >
           <div className="w-full max-w-2xl rounded-xl border border-border bg-background p-3 shadow-2xl">
             <p className="mb-2 text-xs font-medium text-muted-foreground">
+              {field.maxLength > 0 ? `${editorText.length}/${field.maxLength} · ` : ""}
               {(field.getAttribute("aria-label") || field.getAttribute("placeholder") || "") || (lang === "ar" ? "محرر النص" : lang === "fr" ? "Éditeur de texte" : "Text editor")}
             </p>
             <textarea
@@ -248,6 +256,7 @@ export default function VirtualKeyboard() {
                 else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); applyEditor(); }
               }}
               rows={10}
+              maxLength={field.maxLength > 0 ? field.maxLength : undefined}
               dir="auto"
               className="w-full min-h-[40vh] resize-y rounded-lg border border-border bg-background p-3 text-base"
             />

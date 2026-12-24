@@ -66,6 +66,34 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/texteditor.e2e.cjs
+      - name: Profits with returns and discounts
+        if: always()
+        shell: bash
+        run: node e2e/profits.e2e.cjs
+      - name: Debts payment workflow (UI)
+        if: always()
+        shell: bash
+        run: node e2e/debts.e2e.cjs
+      - name: Expenses workflow (UI)
+        if: always()
+        shell: bash
+        run: node e2e/expenses.e2e.cjs
+      - name: Sales and purchases categories
+        if: always()
+        shell: bash
+        run: node e2e/categories.e2e.cjs
+      - name: Cart layout at several sizes
+        if: always()
+        shell: bash
+        run: node e2e/cartlayout.e2e.cjs
+      - name: Text editor audit (all fields)
+        if: always()
+        shell: bash
+        run: node e2e/texteditor-audit.e2e.cjs
+      - name: Migration v17 to v18 and backup/restore
+        if: always()
+        shell: bash
+        run: node e2e/migration.e2e.cjs
       - name: Stability (repeated navigation, fault injection)
         if: always()
         shell: bash
