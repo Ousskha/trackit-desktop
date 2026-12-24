@@ -277,12 +277,14 @@ export function NewSale() {
   const filtered = useMemo(() => {
     const term = debouncedSearch.trim().toLowerCase();
     let list = products;
-    if (activeCategory && activeCategory !== "__all__") list = list.filter((p) => (p.category || "").trim() === activeCategory);
+    if (activeCategory === "__none__") list = list.filter((p) => !(p.category || "").trim());
+    else if (activeCategory && activeCategory !== "__all__") list = list.filter((p) => (p.category || "").trim() === activeCategory);
     if (term) list = list.filter((p) => p.name.toLowerCase().includes(term) || (p.barcode || "").includes(term));
     return list;
   }, [products, debouncedSearch, activeCategory]);
 
   // Categories = the Categories table + any category name used by a product (same as Purchases).
+  const uncategorizedCount = useMemo(() => products.filter((p) => !(p.category || "").trim()).length, [products]);
   const categoryChips = useMemo(() => {
     const counts = new Map<string, number>();
     categoryRows.forEach((c) => { const n = c.name.trim(); if (n) counts.set(n, 0); });
@@ -689,7 +691,7 @@ export function NewSale() {
                 </div>
                 <TileSizeButton field="tileSize" />
               </div>
-              {categoryChips.length > 0 && (
+              {(categoryChips.length > 0 || uncategorizedCount > 0) && (
                 <div className="flex gap-1.5 overflow-x-auto pb-1 mt-2">
                   <FilterChip active={!activeCategory || activeCategory === "__all__"} onClick={() => setActiveCategory("__all__")}>
                     {t("allProductsCategory")} · {products.length}
@@ -699,6 +701,11 @@ export function NewSale() {
                       {name} · {count}
                     </FilterChip>
                   ))}
+                  {uncategorizedCount > 0 && (
+                    <FilterChip active={activeCategory === "__none__"} onClick={() => setActiveCategory("__none__")}>
+                      {t("uncategorizedChip")} · {uncategorizedCount}
+                    </FilterChip>
+                  )}
                 </div>
               )}
             </div>
@@ -815,8 +822,7 @@ export function NewSale() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-[minmax(0,1fr)_66px_62px_64px_22px] items-center gap-1.5 px-2 pb-0.5">
-                  <span className="eyebrow">{t("colProduct")}</span>
+                <div className="grid grid-cols-[64px_84px_minmax(0,1fr)_20px] items-center gap-1.5 px-2 pb-0.5">
                   <span className="eyebrow text-center">{t("colQty")}</span>
                   <span className="eyebrow text-end">{t("colPrice")}</span>
                   <span className="eyebrow text-end">{t("colTotal")}</span>
@@ -1117,8 +1123,8 @@ function CartItem({
 
   return (
     <div className="bg-secondary/50 rounded-lg px-2 py-1.5">
-      <div className="grid grid-cols-[minmax(0,1fr)_66px_62px_64px_22px] items-center gap-1.5">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="grid grid-cols-[64px_84px_minmax(0,1fr)_20px] items-center gap-x-1.5 gap-y-1">
+        <div className="col-span-4 flex items-center gap-2 min-w-0">
           <div className="w-9 shrink-0">
             <CatalogImage src={line.product.image} alt="" rounded="rounded-md" iconSize="w-4 h-4" />
           </div>

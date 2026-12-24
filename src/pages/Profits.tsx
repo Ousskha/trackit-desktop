@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
 import { db } from "@/lib/db";
+import { returnsImpact } from "@/lib/finance";
 import { fmtMoney, fmtDate } from "@/lib/format";
 import { dateRangePreset } from "@/lib/date-filters";
 import { useT } from "@/hooks/use-t";
@@ -29,6 +30,7 @@ export default function Profits() {
   const to = bounds.end ?? 8.64e15;
   const sales = useLiveQuery(() => db.sales.where("date").between(from, to, true, true).toArray(), [from, to]) || [];
   const expenses = useLiveQuery(() => db.expenses.where("date").between(from, to, true, true).toArray(), [from, to]) || [];
+  const returns = useLiveQuery(() => returnsImpact(from, to), [from, to]) || { value: 0, profit: 0 };
   const loans = useLiveQuery(() => db.loans.toArray()) || [];
   const loanRepayments = useLiveQuery(() => db.loanRepayments.where("date").between(from, to, true, true).toArray(), [from, to]) || [];
   const inRange = (date: number) => inDateRange(date, bounds);
@@ -45,11 +47,14 @@ export default function Profits() {
   );
 
   const revenue = filteredSales.reduce((a, s) => a + s.total, 0);
-  const grossProfit = filteredSales.reduce((a, s) => a + s.profit, 0);
-  const cogs = revenue - grossProfit;
+  const grossProfitSales = filteredSales.reduce((a, s) => a + s.profit, 0);
+  const returnsValue = returns.value;
+  const netRevenue = revenue - returnsValue;
+  const grossProfit = grossProfitSales - returns.profit; // after returns
+  const cogs = netRevenue - grossProfit;
   const expenseTotal = filteredExpenses.reduce((a, e) => a + e.amount, 0);
   const netProfit = grossProfit - expenseTotal;
-  const margin = revenue > 0 ? (netProfit / revenue) * 100 : 0;
+  const margin = netRevenue > 0 ? (netProfit / netRevenue) * 100 : 0;
 
   const loansReceived = loans.filter((l) => inRange(l.date)).reduce((a, l) => a + l.amount, 0);
   const loansRepaid = loanRepayments.filter((r) => inRange(r.date)).reduce((a, r) => a + r.amount, 0);
@@ -90,23 +95,29 @@ export default function Profits() {
           <div className="mt-4 pt-4 border-t border-border space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">{t("salesRevenue")}</span>
-              <span className="num">{fmtMoney(revenue)}</span>
+              <span className="num" data-testid="pf-revenue">{fmtMoney(revenue)}</span>
             </div>
+            {returnsValue > 0.001 && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">{t("returnsLabel")}</span>
+                <span className="num" data-testid="pf-returns">- {fmtMoney(returnsValue)}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">{t("cogs")}</span>
               <span className="num">- {fmtMoney(cogs)}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">{t("grossProfit")}</span>
-              <span className="num">{fmtMoney(grossProfit)}</span>
+              <span className="num" data-testid="pf-gross">{fmtMoney(grossProfit)}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">{t("operatingExpenses")}</span>
-              <span className="num">- {fmtMoney(expenseTotal)}</span>
+              <span className="num" data-testid="pf-expenses">- {fmtMoney(expenseTotal)}</span>
             </div>
             <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-border font-semibold">
               <span>{t("netProfit")}</span>
-              <span className="num">{fmtMoney(netProfit)}</span>
+              <span className="num" data-testid="pf-net">{fmtMoney(netProfit)}</span>
             </div>
           </div>
         </section>

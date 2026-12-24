@@ -5,6 +5,7 @@ import { useState } from "react";
 import { db, todayRange } from "@/lib/db";
 import { fmtMoney } from "@/lib/format";
 import { useT } from "@/hooks/use-t";
+import { returnsImpact } from "@/lib/finance";
 import PageHeader from "@/components/ui/page-header";
 import PageReportButton from "@/components/PageReportButton";
 import StatCard from "@/components/ui/stat-card";
@@ -55,8 +56,9 @@ export default function Dashboard() {
         db.purchases.where("remaining").above(0.001).toArray(),
       ]);
 
-    const todayProfit = todaySales.reduce((a, s) => a + s.profit, 0);
-    const todayRevenue = todaySales.reduce((a, s) => a + s.total, 0);
+    const todayRet = await returnsImpact(start, end);
+    const todayProfit = todaySales.reduce((a, s) => a + s.profit, 0) - todayRet.profit;
+    const todayRevenue = todaySales.reduce((a, s) => a + s.total, 0) - todayRet.value;
     const purchasesTotal = todayPurchases.reduce((a, p) => a + p.total, 0);
     const purchaseGroups = new Set(todayPurchases.map((p) => p.groupId ?? `s${p.id}`));
     const customerDebts = unpaidSales.reduce((a, s) => a + s.remaining!, 0);

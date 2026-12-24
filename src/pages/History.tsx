@@ -466,7 +466,7 @@ export default function History() {
         subtitle={tab === "sales" ? t("subtitle") : t("purchasesSubtitle")}
         action={
           <div className="flex flex-wrap gap-2">
-            <PageReportButton key={tab} kind={tab === "sales" ? "sales" : "purchases"} kinds={tab === "sales" ? ["sales", "performance", "cash"] : ["purchases", "cash"]} />
+            <PageReportButton key={tab} kind={tab === "sales" ? "sales" : "purchases"} kinds={tab === "sales" ? ["sales", "performance", "returns", "cash"] : ["purchases", "returns", "cash"]} />
             <Button variant="hero" size="lg" onClick={() => nav(tab === "sales" ? "/sales" : "/purchases")}>
               <Plus className="w-4 h-4" /> {tab === "sales" ? t("newSale") : t("newPurchase")}
             </Button>

@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { canDeleteCustomer, canDeleteSupplier } from "@/lib/integrity";
 import { useT } from "@/hooks/use-t";
 import PageHeader from "@/components/ui/page-header";
+import PartyStatementButton from "@/components/PartyStatementButton";
 import PageReportButton from "@/components/PageReportButton";
 import EmptyState from "@/components/ui/empty-state";
 import FilterSheet, { FilterGroup } from "@/components/ui/filter-sheet";
@@ -104,6 +105,7 @@ const ContactCard = memo(function ContactCard({
           </p>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
+          <PartyStatementButton type={type} id={contact.id!} />
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setEditOpen(true)} title={t("editData")}>
             <Edit className="w-3.5 h-3.5" />
           </Button>
@@ -313,6 +315,7 @@ export default function Contacts({ type }: Props) {
               </p>
             )}
             {profile?.note && <p className="text-xs text-muted-foreground">{profile.note}</p>}
+            {profile?.id && <div><PartyStatementButton type={type} id={profile.id} variant="full" /></div>}
             <div className="grid grid-cols-3 gap-2 rounded-xl border border-border p-3">
               <div>
                 <p className="eyebrow">{isCustomer ? t("salesCount") : t("ordersCount")}</p>

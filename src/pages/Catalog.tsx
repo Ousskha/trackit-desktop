@@ -38,7 +38,7 @@ export default function Catalog() {
         subtitle={t("subtitle")}
         action={
           <div className="flex flex-wrap gap-2">
-            <PageReportButton kind="performance" kinds={["performance", "movements", "sales"]} />
+            <PageReportButton kind="performance" kinds={["performance", "stockperf", "movements", "returns", "sales"]} />
             {tab === "categories" ? (
               <CatalogCategoryDialog>
                 <Button variant="hero" size="lg">

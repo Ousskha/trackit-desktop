@@ -19,9 +19,9 @@ const TXT = {
 const PRESETS: DateRangePreset[] = ["thisWeek", "thisMonth", "lastMonth", "last3months", "thisYear", "all", "custom"];
 
 const KINDS: Record<string, Record<ReportKind, string>> = {
-  ar: { sales: "المبيعات", purchases: "المشتريات", expenses: "المصاريف", debts: "الديون", profit: "الأرباح", parties: "الزبناء والموردون", statement: "كشف حساب", performance: "أداء المنتجات", cash: "الصندوق والمدفوعات", movements: "حركات المخزون" },
-  fr: { sales: "Ventes", purchases: "Achats", expenses: "Dépenses", debts: "Dettes", profit: "Bénéfices", parties: "Clients & fournisseurs", statement: "Relevé de compte", performance: "Performance produits", cash: "Caisse & paiements", movements: "Mouvements de stock" },
-  en: { sales: "Sales", purchases: "Purchases", expenses: "Expenses", debts: "Debts", profit: "Profit", parties: "Customers & suppliers", statement: "Statement", performance: "Product performance", cash: "Cash & payments", movements: "Stock movements" },
+  ar: { sales: "المبيعات", purchases: "المشتريات", expenses: "المصاريف", debts: "الديون", profit: "الأرباح", parties: "الزبناء والموردون", statement: "كشف حساب", performance: "أداء المنتجات", cash: "الصندوق والمدفوعات", movements: "حركات المخزون", stockperf: "أداء المخزون", returns: "المرتجعات" },
+  fr: { sales: "Ventes", purchases: "Achats", expenses: "Dépenses", debts: "Dettes", profit: "Bénéfices", parties: "Clients & fournisseurs", statement: "Relevé de compte", performance: "Performance produits", cash: "Caisse & paiements", movements: "Mouvements de stock", stockperf: "Performance du stock", returns: "Retours" },
+  en: { sales: "Sales", purchases: "Purchases", expenses: "Expenses", debts: "Debts", profit: "Profit", parties: "Customers & suppliers", statement: "Statement", performance: "Product performance", cash: "Cash & payments", movements: "Stock movements", stockperf: "Stock performance", returns: "Returns" },
 };
 const FT: Record<string, Record<string, string>> = {
   ar: { head: "تقرير مفصّل بمرشحات", pickParty: "اختر زبوناً أو مورداً", all: "الكل", customer: "الزبون", supplier: "المورد", product: "المنتج", category: "الفئة", method: "طريقة الدفع", status: "الحالة", paid: "مدفوع", partial: "جزئي", unpaid: "غير مدفوع", cash: "نقداً", cheque: "شيك", transfer: "تحويل", go: "إنشاء التقرير المفصّل" },
@@ -30,10 +30,10 @@ const FT: Record<string, Record<string, string>> = {
 };
 const ALL = "__all__";
 
-export default function ReportsDialog({ open, onOpenChange, initialKind, kinds, initialCustomerId, initialSupplierId, filteredOnly }: {
+export default function ReportsDialog({ open, onOpenChange, initialKind, kinds, initialCustomerId, initialSupplierId, filteredOnly, lockParty }: {
   open: boolean; onOpenChange: (o: boolean) => void;
   /** Page context: opens with this report preselected. */
-  initialKind?: ReportKind; kinds?: ReportKind[]; initialCustomerId?: number; initialSupplierId?: number; filteredOnly?: boolean;
+  initialKind?: ReportKind; kinds?: ReportKind[]; initialCustomerId?: number; initialSupplierId?: number; filteredOnly?: boolean; lockParty?: boolean;
 }) {
   const { lang, dir } = useLanguage();
   const t = TXT[lang];
@@ -89,19 +89,8 @@ export default function ReportsDialog({ open, onOpenChange, initialKind, kinds, 
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir={dir} className="max-w-xl max-h-[92dvh] overflow-y-auto">
-        <DialogHeader><DialogTitle>{t.title}</DialogTitle></DialogHeader>
-        {!filteredOnly && <button type="button" disabled={busy} onClick={() => run("stock")} className="w-full text-start surface p-4 flex gap-3 items-start hover:bg-secondary/60 transition">
-          <Boxes className="w-5 h-5 mt-0.5 shrink-0" />
-          <span><b className="block">{t.stock}</b><span className="text-xs text-muted-foreground">{t.stockD}</span></span>
-        </button>}
-        {!filteredOnly && <div className="surface p-4 space-y-3">
-          <div className="flex gap-3 items-start">
-            <CalendarRange className="w-5 h-5 mt-0.5 shrink-0" />
-            <span><b className="block">{t.period}</b><span className="text-xs text-muted-foreground">{t.periodD}</span></span>
-          </div>
+  const dateControls = (
+    <>
           <div className="flex flex-wrap gap-1.5">
             {PRESETS.map((p) => (
               <button key={p} type="button" onClick={() => setPreset(p)}
@@ -116,11 +105,29 @@ export default function ReportsDialog({ open, onOpenChange, initialKind, kinds, 
               <label className="text-xs">{t.to}<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="mt-1 w-full h-9 rounded-md border bg-background px-2" /></label>
             </div>
           )}
+    </>
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent dir={dir} className="max-w-xl max-h-[92dvh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{t.title}</DialogTitle></DialogHeader>
+        {!filteredOnly && <button type="button" disabled={busy} onClick={() => run("stock")} className="w-full text-start surface p-4 flex gap-3 items-start hover:bg-secondary/60 transition">
+          <Boxes className="w-5 h-5 mt-0.5 shrink-0" />
+          <span><b className="block">{t.stock}</b><span className="text-xs text-muted-foreground">{t.stockD}</span></span>
+        </button>}
+        {!filteredOnly && <div className="surface p-4 space-y-3">
+          <div className="flex gap-3 items-start">
+            <CalendarRange className="w-5 h-5 mt-0.5 shrink-0" />
+            <span><b className="block">{t.period}</b><span className="text-xs text-muted-foreground">{t.periodD}</span></span>
+          </div>
+          {dateControls}
           {err && <p className="text-xs text-destructive">{err}</p>}
           <Button className="w-full" disabled={busy} onClick={() => run("period")}><FileText className="w-4 h-4" /> {t.go}</Button>
         </div>}
         <div className="surface p-4 space-y-3 overflow-y-auto" data-testid="filtered-reports">
           <b className="block">{ft.head}</b>
+          {filteredOnly && dateControls}
           <div className="flex flex-wrap gap-1.5">
             {((kinds || (Object.keys(KINDS.en) as ReportKind[])) as ReportKind[]).map((k) => (
               <button key={k} type="button" onClick={() => setKind(k)}
@@ -129,14 +136,14 @@ export default function ReportsDialog({ open, onOpenChange, initialKind, kinds, 
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          {!lockParty && <div className="grid grid-cols-2 gap-2">
             {pick(fc, setFc, ft.customer, customers.map((c) => ({ v: String(c.id), l: c.name })))}
             {pick(fs, setFs, ft.supplier, suppliers.map((c) => ({ v: String(c.id), l: c.name })))}
             {pick(fp, setFp, ft.product, prods.slice(0, 500).map((c) => ({ v: String(c.id), l: c.name })))}
             {pick(fcat, setFcat, ft.category, cats.map((c) => ({ v: c, l: c })))}
             {pick(fm, setFm, ft.method, [{ v: "cash", l: ft.cash }, { v: "cheque", l: ft.cheque }, { v: "transfer", l: ft.transfer }])}
             {pick(fst, setFst, ft.status, [{ v: "paid", l: ft.paid }, { v: "partial", l: ft.partial }, { v: "unpaid", l: ft.unpaid }])}
-          </div>
+          </div>}
           {err && <p className="text-xs text-destructive">{err}</p>}
           <Button className="w-full" disabled={busy} onClick={runFiltered} data-testid="run-filtered"><FileText className="w-4 h-4" /> {ft.go}</Button>
         </div>

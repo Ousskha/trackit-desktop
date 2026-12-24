@@ -2,6 +2,7 @@ import { db, type PaymentMethod, type PurchaseBatch, type Sale, type Settings } 
 import { showInvoicePreview } from "./invoice-preview";
 import { type Lang } from "./i18n";
 import { CSS, L, esc, fmt, head, payload } from "./reports";
+import { returnsImpact } from "./finance";
 
 /**
  * Filtered reports. Filters are combinable; every report prints: company name + logo, title,
@@ -11,7 +12,7 @@ import { CSS, L, esc, fmt, head, payload } from "./reports";
  *  - returns are applied against revenue/profit (customer returns) and purchases (supplier returns);
  *  - "return_credit" settlements are not cash payments.
  */
-export type ReportKind = "sales" | "purchases" | "expenses" | "debts" | "profit" | "parties" | "statement" | "performance" | "cash" | "movements";
+export type ReportKind = "sales" | "purchases" | "expenses" | "debts" | "profit" | "parties" | "statement" | "performance" | "cash" | "movements" | "stockperf" | "returns";
 export type ReportFilters = {
   start?: number; end?: number;
   customerId?: number; supplierId?: number; productId?: number;
@@ -26,9 +27,9 @@ const T = {
 };
 
 const X2 = {
-  ar: { statement: "كشف حساب", performance: "أداء المنتجات والفئات", cash: "ملخص المدفوعات والصندوق", movements: "حركات المخزون", pickParty: "اختر زبوناً أو مورداً", invoiced: "المفوتر", received: "المقبوض", paidOut: "المدفوع", credits: "أرصدة المرتجعات", balance: "الرصيد", payments: "الدفعات", receipt: "الوصل", qty: "الكمية", revenue: "الإيراد", profit: "الربح", byCategory: "حسب الفئة", byProduct: "حسب المنتج", cashIn: "مقبوضات", cashOut: "مدفوعات", expenses: "مصاريف", net: "الصافي", method: "الطريقة", before: "قبل", after: "بعد", mtype: "النوع", ref: "المرجع", doc: "الوثيقة", amount: "المبلغ", note: "من الفواتير" },
-  fr: { statement: "Relevé de compte", performance: "Performance produits et catégories", cash: "Résumé des paiements et caisse", movements: "Mouvements de stock", pickParty: "Choisissez un client ou un fournisseur", invoiced: "Facturé", received: "Encaissé", paidOut: "Payé", credits: "Avoirs de retour", balance: "Solde", payments: "Paiements", receipt: "Reçu", qty: "Qté", revenue: "Chiffre d'affaires", profit: "Bénéfice", byCategory: "Par catégorie", byProduct: "Par produit", cashIn: "Encaissements", cashOut: "Décaissements", expenses: "Dépenses", net: "Net", method: "Mode", before: "Avant", after: "Après", mtype: "Type", ref: "Réf.", doc: "Document", amount: "Montant", note: "" },
-  en: { statement: "Account statement", performance: "Product & category performance", cash: "Payments & cash summary", movements: "Stock movements", pickParty: "Select a customer or a supplier", invoiced: "Invoiced", received: "Received", paidOut: "Paid", credits: "Return credits", balance: "Balance", payments: "Payments", receipt: "Receipt", qty: "Qty", revenue: "Revenue", profit: "Profit", byCategory: "By category", byProduct: "By product", cashIn: "Cash in", cashOut: "Cash out", expenses: "Expenses", net: "Net", method: "Method", before: "Before", after: "After", mtype: "Type", ref: "Ref", doc: "Document", amount: "Amount", note: "" },
+  ar: { statement: "كشف حساب", performance: "أداء المنتجات والفئات", cash: "ملخص المدفوعات والصندوق", movements: "حركات المخزون", stockperf: "أداء المخزون", returns: "تقرير المرتجعات", sold: "مباع", bought: "مشترى", retIn: "مرتجع زبائن", retOut: "مرتجع موردين", lossQ: "تالف/منتهي/مفقود", adjQ: "تعديل", curStock: "المخزون الحالي", stockVal: "قيمة المخزون", sell: "نسبة التصريف", dead: "راكد", partyH: "الطرف", docNo: "الوثيقة", cond: "الحالة", credited: "خصم من الدين", cashBack: "نقداً", pickParty: "اختر زبوناً أو مورداً", invoiced: "المفوتر", received: "المقبوض", paidOut: "المدفوع", credits: "أرصدة المرتجعات", balance: "الرصيد", payments: "الدفعات", returns: "المرتجعات", receipt: "الوصل", qty: "الكمية", revenue: "الإيراد", profit: "الربح", byCategory: "حسب الفئة", byProduct: "حسب المنتج", cashIn: "مقبوضات", cashOut: "مدفوعات", expenses: "مصاريف", net: "الصافي", method: "الطريقة", before: "قبل", after: "بعد", mtype: "النوع", ref: "المرجع", doc: "الوثيقة", amount: "المبلغ", note: "من الفواتير" },
+  fr: { statement: "Relevé de compte", performance: "Performance produits et catégories", cash: "Résumé des paiements et caisse", movements: "Mouvements de stock", stockperf: "Performance du stock", returns: "Rapport des retours", sold: "Vendu", bought: "Acheté", retIn: "Retours clients", retOut: "Retours fourn.", lossQ: "Casse/périmé/perdu", adjQ: "Ajust.", curStock: "Stock actuel", stockVal: "Valeur du stock", sell: "Écoulement", dead: "Dormant", partyH: "Tiers", docNo: "Document", cond: "État", credited: "Imputé sur dette", cashBack: "Espèces", pickParty: "Choisissez un client ou un fournisseur", invoiced: "Facturé", received: "Encaissé", paidOut: "Payé", credits: "Avoirs de retour", balance: "Solde", payments: "Paiements", returns: "Retours", receipt: "Reçu", qty: "Qté", revenue: "Chiffre d'affaires", profit: "Bénéfice", byCategory: "Par catégorie", byProduct: "Par produit", cashIn: "Encaissements", cashOut: "Décaissements", expenses: "Dépenses", net: "Net", method: "Mode", before: "Avant", after: "Après", mtype: "Type", ref: "Réf.", doc: "Document", amount: "Montant", note: "" },
+  en: { statement: "Account statement", performance: "Product & category performance", cash: "Payments & cash summary", movements: "Stock movements", stockperf: "Stock performance", returns: "Returns report", sold: "Sold", bought: "Bought", retIn: "Customer ret.", retOut: "Supplier ret.", lossQ: "Damaged/expired/lost", adjQ: "Adjust.", curStock: "Current stock", stockVal: "Stock value", sell: "Sell-through", dead: "No sales", partyH: "Party", docNo: "Document", cond: "Condition", credited: "Applied to debt", cashBack: "Cash", pickParty: "Select a customer or a supplier", invoiced: "Invoiced", received: "Received", paidOut: "Paid", credits: "Return credits", balance: "Balance", payments: "Payments", returns: "Returns", receipt: "Receipt", qty: "Qty", revenue: "Revenue", profit: "Profit", byCategory: "By category", byProduct: "By product", cashIn: "Cash in", cashOut: "Cash out", expenses: "Expenses", net: "Net", method: "Method", before: "Before", after: "After", mtype: "Type", ref: "Ref", doc: "Document", amount: "Amount", note: "" },
 };
 
 const inRange = (d: number, f: ReportFilters) => (f.start === undefined || d >= f.start) && (f.end === undefined || d <= f.end);
@@ -137,19 +138,8 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
     title = x.profit;
     const rows = await loadSales();
     const revenue = rows.reduce((a, r) => a + r._total, 0), gross = rows.reduce((a, r) => a + r._profit, 0);
-    // customer returns in the period: refund value, and the profit they take back
-    const docs = (await db.stockDocs.where("date").between(lo, hi, true, true).toArray()).filter((d) => d.kind === "customer_return" && (f.customerId === undefined || d.partyId === f.customerId));
-    let retValue = 0, retProfit = 0;
-    for (const d of docs) {
-      const sale = d.refType === "sale" && d.refId ? await db.sales.get(d.refId) : undefined;
-      for (const it of d.items) {
-        if (!itemMatch(it.productId)) continue;
-        const line = sale?.items.find((i) => i.productId === it.productId);
-        const disc = sale && sale.discount && sale.subtotal ? sale.total / sale.subtotal : 1; const sell = line ? line.unitSellPrice * disc : it.unitValue, cost = line?.unitPurchasePrice ?? products.find((p) => p.id === it.productId)?.lastPurchasePrice ?? 0;
-        retValue += it.quantity * sell;
-        retProfit += it.condition === "damaged" ? it.quantity * sell : it.quantity * (sell - cost); // damaged goods are a loss, resalable ones just undo the margin
-      }
-    }
+    const ri = await returnsImpact(lo, hi, { customerId: f.customerId, itemMatch });
+    const retValue = ri.value, retProfit = ri.profit;
     const expenses = lineFilter || f.customerId !== undefined ? 0 : (await db.expenses.where("date").between(lo, hi, true, true).toArray()).reduce((a, e) => a + e.amount, 0);
     const net = gross - retProfit - expenses;
     kpis = kpi(t.revenue, fm.moneyC(revenue)) + kpi(x.customerRet, fm.moneyC(retValue)) + kpi(x.netRevenue, fm.moneyC(revenue - retValue)) + kpi(x.grossProfit, fm.moneyC(gross), "good") + kpi(x.retAdj, fm.moneyC(-retProfit), retProfit > 0 ? "bad" : "") + kpi(t.expenses, fm.moneyC(expenses)) + kpi(x.netProfit, fm.moneyC(net), net < 0 ? "bad" : "good");
@@ -203,9 +193,13 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
       for (const r of pays) { if (r.kind === "return_credit") credits += r.amount; else cashPaid += r.amount; }
       paymentsHtml = pays.map((r) => `<tr><td>${fm.date(r.date)}</td><td>${esc(r.invoiceNumber || r.docNumber || "")}</td><td>${esc(r.refInvoiceNumber || "")}</td><td>${r.kind === "return_credit" ? esc(x2.credits) : esc(methodLabel(r.paymentMethod))}</td><td>${fm.money(r.amount)}</td></tr>`).join("");
     }
+    // returns documents of this party in the period (customer returns / supplier returns)
+    const retDocs = (await db.stockDocs.where("date").between(lo, hi, true, true).toArray()).filter((d) => (isCust ? d.kind === "customer_return" && d.partyId === f.customerId : d.kind === "supplier_return" && d.partyId === f.supplierId)).sort((a2, b2) => a2.date - b2.date);
+    const retTotal = retDocs.reduce((a2, d) => a2 + d.total, 0);
+    const retHtml = retDocs.map((d) => `<tr><td>${fm.date(d.date)}</td><td>${esc(d.number)}</td><td>${esc(d.refNumber || "")}</td><td>${fm.money(d.appliedToDebt || 0)}</td><td>${fm.money(d.total)}</td></tr>`).join("");
     const bal = Math.max(0, invoiced - settled);
-    kpis = kpi(x2.invoiced, fm.moneyC(invoiced)) + kpi(isCust ? x2.received : x2.paidOut, fm.moneyC(settled), "good") + kpi(x2.balance, fm.moneyC(bal), bal > 0 ? "bad" : "");
-    table = `<table>${th([t.date, t.invoice, t.price, t.paid, t.remaining])}<tbody>${docsRows || none(5)}<tr class="tot"><td colspan="2">${x.total}</td><td>${fm.money(invoiced)}</td><td>${fm.money(settled)}</td><td>${fm.money(bal)}</td></tr></tbody></table><h2 style="margin-top:12px">${x2.payments}</h2><table>${th([t.date, x2.receipt, t.invoice, x2.method, x2.amount])}<tbody>${paymentsHtml || none(5)}</tbody></table>`;
+    kpis = kpi(x2.invoiced, fm.moneyC(invoiced)) + kpi(isCust ? x2.received : x2.paidOut, fm.moneyC(settled), "good") + kpi(x2.returns, fm.moneyC(retTotal)) + kpi(x2.balance, fm.moneyC(bal), bal > 0 ? "bad" : "");
+    table = `<table>${th([t.date, t.invoice, t.price, t.paid, t.remaining])}<tbody>${docsRows || none(5)}<tr class="tot"><td colspan="2">${x.total}</td><td>${fm.money(invoiced)}</td><td>${fm.money(settled)}</td><td>${fm.money(bal)}</td></tr></tbody></table><h2 style="margin-top:12px">${x2.payments}</h2><table>${th([t.date, x2.receipt, t.invoice, x2.method, x2.amount])}<tbody>${paymentsHtml || none(5)}</tbody></table><h2 style="margin-top:12px">${x2.returns}</h2><table>${th([t.date, x2.doc, t.invoice, x2.credits, x2.amount])}<tbody>${retHtml || none(5)}<tr class="tot"><td colspan="4">${x.total}</td><td>${fm.money(retTotal)}</td></tr></tbody></table>`;
   }
 
   if (kind === "performance") {
@@ -256,6 +250,46 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
     const inQ = mv.reduce((a, m) => a + Math.max(0, m.stockAfter - m.stockBefore), 0), outQ = mv.reduce((a, m) => a + Math.max(0, m.stockBefore - m.stockAfter), 0);
     kpis = kpi(t.count, fm.qty(mv.length)) + kpi(x2.cashIn.replace(/.*/, "+"), fm.qty(inQ), "good") + kpi("−", fm.qty(outQ), "bad");
     table = `<table>${th([t.date, t.product, x2.mtype, x2.qty, x2.before, x2.after, x2.ref, x2.doc])}<tbody>${mv.map((m) => `<tr><td>${fm.dt(m.date)}</td><td class="l">${esc(m.productName)}</td><td>${esc(m.type)}</td><td>${fm.qty(m.stockAfter - m.stockBefore)}</td><td>${fm.qty(m.stockBefore)}</td><td>${fm.qty(m.stockAfter)}</td><td>${esc(m.reference || "")}</td><td>${esc(m.docNumber || "")}</td></tr>`).join("") || none(8)}</tbody></table>`;
+  }
+
+  if (kind === "stockperf") {
+    title = x2.stockperf;
+    const mv = (await db.movements.where("date").between(lo, hi, true, true).toArray()).filter((m) => itemMatch(m.productId));
+    const agg = new Map<number, { sold: number; bought: number; retIn: number; retOut: number; loss: number; adj: number }>();
+    for (const m of mv) {
+      const a = agg.get(m.productId) || { sold: 0, bought: 0, retIn: 0, retOut: 0, loss: 0, adj: 0 }; const d = m.stockAfter - m.stockBefore;
+      if (m.type === "sale") a.sold += -d; else if (m.type === "purchase") a.bought += d; else if (m.type === "customer_return") a.retIn += d;
+      else if (m.type === "supplier_return") a.retOut += -d; else if (m.type === "damaged" || m.type === "expired" || m.type === "lost") a.loss += -d; else a.adj += d;
+      agg.set(m.productId, a);
+    }
+    const list = products.filter((p) => itemMatch(p.id!)).map((p) => {
+      const a = agg.get(p.id!) || { sold: 0, bought: 0, retIn: 0, retOut: 0, loss: 0, adj: 0 };
+      const val = p.stock * (p.lastPurchasePrice ?? p.firstPurchasePrice ?? 0);
+      const net = a.sold - a.retIn;
+      return { p, a, val, net, sell: net + p.stock > 0 ? (net / (net + p.stock)) * 100 : 0 };
+    }).filter((r) => lineFilter || r.p.stock !== 0 || Object.values(r.a).some((v) => v !== 0)).sort((x1, y1) => y1.net - x1.net);
+    const totVal = list.reduce((a2, r) => a2 + r.val, 0), dead = list.filter((r) => r.net <= 0 && r.p.stock > 0).length;
+    kpis = kpi(t.count, fm.qty(list.length)) + kpi(x2.stockVal, fm.moneyC(totVal)) + kpi(x2.dead, fm.qty(dead), dead ? "bad" : "");
+    table = `<table>${th([t.product, x2.sold, x2.bought, x2.retIn, x2.retOut, x2.lossQ, x2.adjQ, x2.curStock, x2.stockVal, x2.sell])}<tbody>${list.map((r) => `<tr><td class="l">${esc(r.p.name)}</td><td>${fm.qty(r.a.sold)}</td><td>${fm.qty(r.a.bought)}</td><td>${fm.qty(r.a.retIn)}</td><td>${fm.qty(r.a.retOut)}</td><td>${fm.qty(r.a.loss)}</td><td>${fm.qty(r.a.adj)}</td><td>${fm.qty(r.p.stock)}</td><td>${fm.money(r.val)}</td><td class="${r.net <= 0 && r.p.stock > 0 ? "neg" : ""}">${r.net <= 0 && r.p.stock > 0 ? esc(x2.dead) : r.sell.toFixed(0) + "%"}</td></tr>`).join("") || none(10)}<tr class="tot"><td colspan="8">${x.total}</td><td>${fm.money(totVal)}</td><td></td></tr></tbody></table>`;
+  }
+
+  if (kind === "returns") {
+    title = x2.returns;
+    const docs = (await db.stockDocs.where("date").between(lo, hi, true, true).toArray()).filter((d) =>
+      (d.kind === "customer_return" || d.kind === "supplier_return") &&
+      (f.customerId === undefined || (d.kind === "customer_return" && d.partyId === f.customerId)) &&
+      (f.supplierId === undefined || (d.kind === "supplier_return" && d.partyId === f.supplierId)) &&
+      (!lineFilter || d.items.some((i) => itemMatch(i.productId)))).sort((a2, b2) => a2.date - b2.date);
+    const rows: string[] = []; let cTot = 0, sTot = 0, cred = 0, cashB = 0;
+    for (const d of docs) {
+      const items = d.items.filter((i) => itemMatch(i.productId));
+      const val = lineFilter ? items.reduce((a2, i) => a2 + i.lineTotal, 0) : d.total;
+      if (d.kind === "customer_return") cTot += val; else sTot += val;
+      if (!lineFilter) { cred += d.appliedToDebt || 0; cashB += d.cashSettlement || 0; }
+      rows.push(`<tr><td>${fm.date(d.date)}</td><td>${esc(d.number)}</td><td>${d.kind === "customer_return" ? esc(x.customerRet) : esc(x.supplierRet)}</td><td class="l">${esc(d.partyName || "")}</td><td>${esc(d.refNumber || "")}</td><td class="l">${items.map((i) => esc(`${i.productName} ×${i.quantity}${i.condition === "damaged" ? " (" + x2.cond + ": ✗)" : ""}`)).join("<br>")}</td><td>${fm.money(val)}</td></tr>`);
+    }
+    kpis = kpi(x.customerRet, fm.moneyC(cTot)) + kpi(x.supplierRet, fm.moneyC(sTot)) + (lineFilter ? "" : kpi(x2.credited, fm.moneyC(cred)) + kpi(x2.cashBack, fm.moneyC(cashB)));
+    table = `<table>${th([t.date, x2.docNo, x2.mtype, x2.partyH, t.invoice, t.product, x2.amount])}<tbody>${rows.join("") || none(7)}<tr class="tot"><td colspan="6">${x.total}</td><td>${fm.money(cTot + sTot)}</td></tr></tbody></table>`;
   }
 
   const html = `${head(s, lang, title, fm.dt(Date.now()))}${filtersLine}<div class="kpis">${kpis}</div>${table}<div class="meta" style="margin-top:8px">${t.generated}: ${fm.dt(Date.now())}</div>`;

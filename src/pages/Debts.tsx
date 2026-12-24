@@ -107,7 +107,7 @@ export default function Debts() {
   const [q, setQ] = useState("");
   const debouncedQ = useDebouncedValue(q, 100);
   const [range, setRange] = useState<DateRangeValue>(emptyRange());
-  const [status, setStatus] = useState<DebtStatus>("unpaid");
+  const [status, setStatus] = useState<DebtStatus>("all");
   const [sort, setSort] = useState<DebtSort>("outstandingHigh");
 
   const data = useLiveQuery(async () => {

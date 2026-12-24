@@ -1,9 +1,9 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { confirmAction } from "@/lib/platform";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { db, type Expense, type PaymentMethod, type ExpenseType, type Recurrence } from "@/lib/db";
 import { fmtMoney, fmtDate } from "@/lib/format";
-import { todayDateInput } from "@/lib/date-filters";
+import { todayDateInput, toDateInput } from "@/lib/date-filters";
 import DateRangeFilter, {
   emptyRange,
   inDateRange,
@@ -459,7 +459,7 @@ function ExpenseDialog({
         setDescription(editing.description);
         setAmount(String(editing.amount));
         setCategory(editing.category);
-        setDate(new Date(editing.date).toISOString().slice(0, 10));
+        setDate(toDateInput(editing.date));
         setNote(editing.note || "");
         setPaymentMethod(editing.paymentMethod || "cash");
         setExpenseType(editing.expenseType || "variable");
@@ -481,7 +481,13 @@ function ExpenseDialog({
     localStorage.setItem("vf_payment_method", paymentMethod);
   }, [paymentMethod]);
 
+  const saveLock = useRef(false);
   const save = async () => {
+    if (saveLock.current) return;
+    saveLock.current = true;
+    try { await saveInner(); } finally { saveLock.current = false; }
+  };
+  const saveInner = async () => {
     const desc = description.trim();
     const amt = parseFloat(amount);
     if (!desc) {
@@ -493,7 +499,7 @@ function ExpenseDialog({
       return;
     }
     const cat = category || t("catOther");
-    const dateTs = date ? new Date(date).getTime() : Date.now();
+    const dateTs = !date || date === todayDateInput() ? Date.now() : new Date(`${date}T12:00:00`).getTime(); // local noon: never shifts to another day
 
     if (editing?.id) {
       await db.expenses.update(editing.id, {
