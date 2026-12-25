@@ -65,6 +65,21 @@ export default function NumberPadHost() {
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, []);
 
+  // Escape closes only the pad — never the dialog (product form…) underneath it.
+  const openRef = useRef(false);
+  openRef.current = target !== null;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !openRef.current) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      setTarget(null);
+      targetRef.current = null;
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
+
   const apply = (next: number) => {
     const el = targetRef.current;
     if (!el) return;

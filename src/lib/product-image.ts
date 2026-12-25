@@ -364,7 +364,7 @@ function getWorker() {
     };
   }
   if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = setTimeout(disposeCutout, 45_000); // free ~150 MB of RAM when not in use
+  idleTimer = setTimeout(disposeCutout, 180_000); // free ~150 MB of RAM when not in use
   return worker;
 }
 
@@ -382,6 +382,11 @@ function callWorker(payload: any, transfer: Transferable[] = []): Promise<any> {
     pending.set(id, { resolve, reject });
     getWorker().postMessage({ id, ...payload }, transfer);
   });
+}
+
+/** Load the model in the background (e.g. when the product dialog opens). */
+export function warmupCutout() {
+  try { callWorker({ type: "warmup" }).catch(() => {}); } catch { /* ignore */ }
 }
 
 async function aiMask(src: HTMLCanvasElement, w: number, h: number): Promise<Mask> {
@@ -499,9 +504,16 @@ function renderFit(src: HTMLCanvasElement): string {
 /* ---------------------------------------------------------------------------------------- public */
 
 export async function studioProcess(input: File | string, onStage?: (stage: Stage) => void): Promise<StudioResult> {
+  const dbg = typeof localStorage !== "undefined" && localStorage.getItem("trackit-debug-studio") === "1";
+  const t0 = performance.now();
+  const mark = (label: string) => { if (dbg) console.log(`[studio] ${label} +${Math.round(performance.now() - t0)}ms`); };
+  const wrap = onStage;
+  onStage = (st) => { mark(`stage ${st}`); wrap?.(st); };
   onStage?.("loading");
   const src = await loadSource(input);
+  mark("source loaded");
   const fit = renderFit(src);
+  mark("fit rendered");
   onStage?.("analysing");
   const { c: workCanvas, data } = workCopy(src);
 
@@ -537,8 +549,10 @@ export async function studioProcess(input: File | string, onStage?: (stage: Stag
     }
   }
 
+  mark("mask ready");
   onStage?.("rendering");
   let smart: string | null = mask && confidence > 0 ? renderSmart(src, mask) : null;
+  mark("smart rendered");
   if (!smart || confidence < 0.55) {
     // not reliable enough: the safe answer is the whole photo, centred on white
     return { smart: smart || fit, fit, method: smart ? method : "fit", confidence: smart ? confidence : 0, recommended: "fit" };

@@ -27,14 +27,39 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/**
+ * Layers that live in their own portal (number pad, on-screen keyboard, text
+ * editor popup, other dialogs/popovers) must never dismiss the dialog that
+ * opened them — otherwise the form underneath unmounts and loses its state.
+ */
+function isNestedLayer(target: EventTarget | null): boolean {
+  const el = target instanceof Element ? target : null;
+  if (!el) return false;
+  return !!el.closest(
+    '[role="dialog"],[data-numberpad],[data-te-ui],[data-vk-ui],[data-radix-popper-content-wrapper],[data-radix-select-content],[role="listbox"],[role="menu"]',
+  );
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, onInteractOutside, onFocusOutside, onPointerDownOutside, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      onInteractOutside={(e) => {
+        if (isNestedLayer(e.target)) e.preventDefault();
+        onInteractOutside?.(e);
+      }}
+      onFocusOutside={(e) => {
+        if (isNestedLayer(e.target)) e.preventDefault();
+        onFocusOutside?.(e);
+      }}
+      onPointerDownOutside={(e) => {
+        if (isNestedLayer(e.target)) e.preventDefault();
+        onPointerDownOutside?.(e);
+      }}
       className={cn(
         "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border bg-background p-6 text-foreground shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         className,

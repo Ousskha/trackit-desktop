@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCategoryRows, useProducts, useSettings } from "@/lib/live-store";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, ensureSettings, type Product } from "@/lib/db";
@@ -18,7 +18,7 @@ import SearchableSelect from "@/components/SearchableSelect";
 import CatalogImage from "@/components/CatalogImage";
 import { useT } from "@/hooks/use-t";
 import dict from "@/locales/products";
-import { studioProcess, type StudioResult } from "@/lib/product-image";
+import { studioProcess, warmupCutout, type StudioResult } from "@/lib/product-image";
 import { logActivity } from "@/lib/activity";
 
 /**
@@ -54,6 +54,7 @@ export default function ProductDialog({
   const [studio, setStudio] = useState<StudioResult | null>(null);
   const [studioMode, setStudioMode] = useState<"smart" | "fit">("smart");
   const [busy, setBusy] = useState(false);
+  const pendingImg = useRef<Promise<string | null> | null>(null);
   const [minStock, setMinStock] = useState("");
   const [marginNormal, setMarginNormal] = useState("5");
   const [marginWholesale, setMarginWholesale] = useState("3");
@@ -64,6 +65,7 @@ export default function ProductDialog({
 
   useEffect(() => {
     if (!open) return;
+    warmupCutout();
     setName(product?.name || "");
     setUnit(product?.unit || t("unitDefault"));
     setCategory(product?.category || "");
@@ -76,7 +78,7 @@ export default function ProductDialog({
     setMarginWholesale(String(product?.marginWholesale ?? 3));
     setMarginSpecial(String(product?.marginSpecial ?? 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, product]);
+  }, [open, product?.id]);
 
   const categories = useMemo(
     () => !open ? [] as string[] : Array.from(
@@ -93,16 +95,22 @@ export default function ProductDialog({
     if (!f) return;
     e.target.value = "";
     setBusy(true);
-    try {
-      const r = await studioProcess(f);
-      setStudio(r);
-      setStudioMode(r.recommended);
-      setImage(r[r.recommended]);
-    } catch {
-      toast.error("Image error");
-    } finally {
-      setBusy(false);
-    }
+    const job = (async () => {
+      try {
+        const r = await studioProcess(f);
+        setStudio(r);
+        setStudioMode(r.recommended);
+        setImage(r[r.recommended]);
+        return r[r.recommended] as string;
+      } catch {
+        toast.error("Image error");
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    })();
+    pendingImg.current = job;
+    await job;
   };
   const pickMode = (m: "smart" | "fit") => {
     if (!studio) return;
@@ -136,6 +144,9 @@ export default function ProductDialog({
   };
 
   const submit = async () => {
+    // never save while the photo is still being processed (would drop it)
+    let finalImage = image;
+    if (pendingImg.current) { const r = await pendingImg.current; pendingImg.current = null; if (r) finalImage = r; }
     const clean = name.trim();
     if (!clean) {
       toast.error(t("enterProductName"));
@@ -157,14 +168,14 @@ export default function ProductDialog({
       unit,
       category: category.trim(),
       barcode: barcode.trim(),
-      image,
+      image: finalImage,
       minStock: parsedMin,
       marginNormal: parseFloat(marginNormal) || 0,
       marginWholesale: parseFloat(marginWholesale) || 0,
       marginSpecial: parseFloat(marginSpecial) || 0,
     };
     if (data.category && !savedCategories.some((c) => c.name === data.category)) {
-      await db.categories.add({ name: data.category, image: image || undefined, createdAt: Date.now() });
+      await db.categories.add({ name: data.category, image: finalImage || undefined, createdAt: Date.now() });
     }
     let saved: Product;
     if (product?.id) {

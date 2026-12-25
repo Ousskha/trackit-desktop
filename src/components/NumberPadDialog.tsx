@@ -187,6 +187,7 @@ export default function NumberPadDialog({
             className="h-12 text-xs"
             disabled={invalid}
             onClick={confirm}
+            data-testid="numpad-confirm"
           >
             <Check className="w-4 h-4" /> {t("confirm")}
           </Button>

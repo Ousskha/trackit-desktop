@@ -85,6 +85,7 @@ export default function VirtualKeyboard() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const fieldRef = useRef<Field | null>(null);
   fieldRef.current = field;
+  const cancelEditorRef = useRef<() => void>(() => {});
   const openRef = useRef(false);
   openRef.current = open;
 
@@ -134,7 +135,12 @@ export default function VirtualKeyboard() {
   }, [field]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && openRef.current) { e.stopPropagation(); setOpen(false); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Escape closes only our own layer (editor popup / keyboard) — never the dialog underneath
+      if (editorRef.current) { e.stopImmediatePropagation(); e.preventDefault(); cancelEditorRef.current(); }
+      else if (openRef.current) { e.stopImmediatePropagation(); e.preventDefault(); setOpen(false); }
+    };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, []);
@@ -171,6 +177,7 @@ export default function VirtualKeyboard() {
     f?.focus({ preventScroll: true });
   };
   const cancelEditor = () => { setEditorOpen(false); fieldRef.current?.focus({ preventScroll: true }); };
+  cancelEditorRef.current = cancelEditor;
 
   const press = (key: string) => {
     const f = fieldRef.current;
