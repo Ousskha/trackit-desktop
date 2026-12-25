@@ -65,7 +65,6 @@ export default function ProductDialog({
 
   useEffect(() => {
     if (!open) return;
-    const warm = setTimeout(warmupCutout, 1500); // let the dialog settle first
     setName(product?.name || "");
     setUnit(product?.unit || t("unitDefault"));
     setCategory(product?.category || "");
@@ -78,7 +77,6 @@ export default function ProductDialog({
     setMarginWholesale(String(product?.marginWholesale ?? 3));
     setMarginSpecial(String(product?.marginSpecial ?? 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    return () => clearTimeout(warm);
   }, [open, product?.id]);
 
   const categories = useMemo(
@@ -216,7 +214,7 @@ export default function ProductDialog({
                   <ImagePlus className="w-6 h-6 text-muted-foreground" />
                 </div>
               )}
-              <input type="file" accept="image/*" className="hidden" onChange={onImage} />
+              <input type="file" accept="image/*" className="hidden" onChange={onImage} onClick={warmupCutout} />
             </label>
             <div className="flex-1 min-w-0">
               <Label>{t("productName")}</Label>
