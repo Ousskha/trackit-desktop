@@ -25,8 +25,20 @@ export function LicenseGate({ children }: { children: ReactNode }) {
 /** Persistent marker on every screen of an UNLICENSED-TEST build. */
 export function TestBanner() {
   const s = useLicense();
-  if (s.buildKind !== "unlicensed-test") return null;
-  return <div dir="ltr" className="sticky top-0 z-[100] bg-red-600 text-white text-center text-xs font-extrabold py-1 tracking-wide">UNLICENSED-TEST BUILD — LICENSE CHECK DISABLED — NOT FOR CUSTOMERS</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = s.buildKind === "unlicensed-test";
+  // Publish the banner height so full-height screens (checkout) subtract it instead of being pushed off-screen.
+  useEffect(() => {
+    const el = ref.current;
+    const root = document.documentElement;
+    if (!shown || !el) { root.style.setProperty("--app-banner-h", "0px"); return; }
+    const set = () => root.style.setProperty("--app-banner-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set); ro.observe(el);
+    return () => { ro.disconnect(); root.style.setProperty("--app-banner-h", "0px"); };
+  }, [shown]);
+  if (!shown) return null;
+  return <div ref={ref} dir="ltr" className="sticky top-0 z-[100] bg-red-600 text-white text-center text-xs font-extrabold py-1 tracking-wide">UNLICENSED-TEST BUILD — LICENSE CHECK DISABLED — NOT FOR CUSTOMERS</div>;
 }
 
 function Activation() {

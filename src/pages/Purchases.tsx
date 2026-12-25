@@ -589,10 +589,10 @@ export function NewPurchase() {
   const hasSupplier = !!supplierId;
 
   return (
-    <div className="h-full">
-      <div className="flex flex-col lg:grid lg:grid-cols-[1fr_420px] h-[calc(100vh-64px)]">
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex flex-col lg:grid lg:grid-cols-[1fr_420px] lg:grid-rows-[minmax(0,1fr)] flex-1 min-h-0">
         {/* LEFT: products */}
-        <div className="flex-1 overflow-y-auto min-w-0">
+        <div className="flex-1 min-h-0 overflow-y-auto min-w-0">
           <div className="p-4 sm:p-5 lg:p-6 space-y-3">
             <div className="space-y-4">
               <PageHeader
@@ -625,7 +625,7 @@ export function NewPurchase() {
               }}
             />
 
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div data-testid="category-chips" className="flex flex-wrap gap-1.5 max-h-[7.5rem] overflow-y-auto overflow-x-hidden pb-1">
               <FilterChip active={!activeCategory || activeCategory === "__all__"} onClick={() => setActiveCategory("__all__")}>
                 {t("allProductsCategory")} · {products.length}
               </FilterChip>
@@ -664,7 +664,7 @@ export function NewPurchase() {
         </div>
 
         {/* RIGHT: current purchase */}
-        <aside className="bg-card border-t lg:border-t-0 lg:border-s border-border h-[70vh] lg:h-full flex flex-col min-w-0 shrink-0 overflow-hidden">
+        <aside className="bg-card border-t lg:border-t-0 lg:border-s border-border h-[62%] lg:h-full flex flex-col min-w-0 shrink-0 overflow-y-auto lg:overflow-hidden">
           <div className="p-3 border-b border-border shrink-0 space-y-2">
             {editing && (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/50 bg-primary/10 px-2.5 py-1.5">
@@ -726,7 +726,7 @@ export function NewPurchase() {
             />
           </div>
 
-          <div ref={cartBodyRef} className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5">
+          <div ref={cartBodyRef} className="flex-1 min-h-[9rem] lg:min-h-0 overflow-y-auto p-2 space-y-1.5">
             {computed.length === 0 ? (
               <div className="h-full min-h-[150px] rounded-xl border border-dashed border-border flex flex-col items-center justify-center text-center gap-2 p-4">
                 <ShoppingCart className="w-7 h-7 text-muted-foreground/60" />

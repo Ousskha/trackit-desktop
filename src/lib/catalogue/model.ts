@@ -119,6 +119,8 @@ export type CatalogueLayout = {
   productOrder?: Record<string, (number | string)[]>;
   /** Product ids left out of the catalogue. */
   excluded?: (number | string)[];
+  /** Look & layout of the exported document. */
+  style?: CatalogueStyle;
 };
 
 export const customKey = (id: string) => `c:${id}`;
@@ -169,23 +171,72 @@ export function buildSectionsWithLayout(products: CatalogueSourceProduct[], layo
     .filter((s) => s.items.length > 0);
 }
 
-/* ------------------------------ pagination ------------------------------ */
+/* ------------------------------ style & geometry ------------------------------ */
 
-/** A4 portrait, millimetres. Every block has a fixed height, so pages never overflow. */
-export const PAGE = {
-  w: 210,
-  h: 297,
-  marginX: 16,
-  top: 24, // running header
-  bottom: 22, // footer
-  cols: 3,
-  gap: 5,
-  rowH: 72,
-  rowGap: 6,
-  headingH: 20,
-  contH: 11, // small "continued" heading on a following page
-} as const;
-export const CONTENT_H = PAGE.h - PAGE.top - PAGE.bottom;
+export type CatalogueStyle = {
+  title?: string;
+  subtitle?: string;
+  format?: "a4" | "a3" | "letter";
+  orientation?: "portrait" | "landscape";
+  /** Products per row (2-6). */
+  cols?: number;
+  imageSize?: "s" | "m" | "l";
+  textSize?: "s" | "m" | "l";
+  spacing?: "compact" | "normal" | "airy";
+  theme?: "orange" | "classic";
+  cover?: boolean;
+  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean };
+};
+
+export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
+  title: "", subtitle: "", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
+  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true },
+};
+
+export const resolveStyle = (s: CatalogueStyle = {}) => ({
+  ...DEFAULT_STYLE, ...s,
+  cols: Math.min(6, Math.max(2, Math.round(s.cols || DEFAULT_STYLE.cols))),
+  show: { ...DEFAULT_STYLE.show, ...(s.show || {}) },
+});
+export type ResolvedStyle = ReturnType<typeof resolveStyle>;
+
+const FORMATS = { a4: [210, 297], a3: [297, 420], letter: [215.9, 279.4] } as const;
+
+/** All page measurements (mm). Every block has a fixed height, so pages never overflow. */
+export type Geo = {
+  w: number; h: number; marginX: number; top: number; bottom: number; contentH: number;
+  cols: number; gap: number; cardW: number; imgH: number; nameH: number; priceH: number;
+  rowH: number; rowGap: number; headingH: number; contH: number; nameFont: number; priceFont: number; smallFont: number;
+  showImage: boolean; showName: boolean; showPrice: boolean;
+};
+
+export function geometry(style: CatalogueStyle = {}): Geo {
+  const st = resolveStyle(style);
+  const [bw, bh] = FORMATS[st.format];
+  const w = st.orientation === "landscape" ? bh : bw;
+  const h = st.orientation === "landscape" ? bw : bh;
+  const marginX = Math.round(w * 0.076 * 10) / 10;
+  const top = 24, bottom = 22;
+  const sp = { compact: 0.7, normal: 1, airy: 1.4 }[st.spacing];
+  const ts = { s: 0.85, m: 1, l: 1.2 }[st.textSize];
+  const ir = { s: 0.62, m: 0.85, l: 1.1 }[st.imageSize];
+  const gap = 5 * sp, rowGap = 6 * sp;
+  const cardW = (w - 2 * marginX - gap * (st.cols - 1)) / st.cols;
+  const nameFont = Math.min(5, Math.max(2.4, cardW * 0.062 * ts));
+  const priceFont = Math.min(7, Math.max(3, cardW * 0.086 * ts));
+  const smallFont = Math.max(2.2, nameFont * 0.8);
+  const imgH = st.show.image ? cardW * ir : 0;
+  const nameH = st.show.name ? nameFont * 1.5 * 2 + 1.5 : 0;
+  const priceH = st.show.price ? priceFont * 1.5 + 2.6 : 0;
+  const rowH = imgH + nameH + priceH + (st.show.image ? 2 : 0) + 1;
+  return {
+    w, h, marginX, top, bottom, contentH: h - top - bottom, cols: st.cols, gap, cardW, imgH, nameH, priceH, rowH, rowGap,
+    headingH: 20, contH: 11, nameFont, priceFont, smallFont,
+    showImage: st.show.image, showName: st.show.name, showPrice: st.show.price,
+  };
+}
+
+/* ------------------------------ pagination ------------------------------ */
 
 export type PageBlock =
   | { kind: "heading"; category: string; index: number; count: number }
@@ -194,7 +245,7 @@ export type PageBlock =
 
 export type CataloguePage = { blocks: PageBlock[] };
 
-export function paginate(sections: CatalogueSection[]): CataloguePage[] {
+export function paginate(sections: CatalogueSection[], geo: Geo = geometry()): CataloguePage[] {
   const pages: CataloguePage[] = [];
   let cur: CataloguePage = { blocks: [] };
   let y = 0;
@@ -203,20 +254,20 @@ export function paginate(sections: CatalogueSection[]): CataloguePage[] {
     cur = { blocks: [] };
     y = 0;
   };
-  const step = PAGE.rowH + PAGE.rowGap;
+  const step = geo.rowH + geo.rowGap;
   sections.forEach((s, si) => {
     if (!s.items.length) return;
     // a heading is never left alone at the bottom: it needs room for one row too
-    if (y > 0 && y + PAGE.headingH + PAGE.rowH > CONTENT_H) flush();
+    if (y > 0 && y + geo.headingH + geo.rowH > geo.contentH) flush();
     cur.blocks.push({ kind: "heading", category: s.category, index: si + 1, count: s.items.length });
-    y += PAGE.headingH;
-    for (let i = 0; i < s.items.length; i += PAGE.cols) {
-      if (y + PAGE.rowH > CONTENT_H) {
+    y += geo.headingH;
+    for (let i = 0; i < s.items.length; i += geo.cols) {
+      if (y + geo.rowH > geo.contentH) {
         flush();
         cur.blocks.push({ kind: "continued", category: s.category });
-        y += PAGE.contH;
+        y += geo.contH;
       }
-      cur.blocks.push({ kind: "row", items: s.items.slice(i, i + PAGE.cols) });
+      cur.blocks.push({ kind: "row", items: s.items.slice(i, i + geo.cols) });
       y += step;
     }
   });

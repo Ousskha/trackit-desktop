@@ -179,11 +179,11 @@ export default function AppLayout() {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="min-h-[calc(100dvh-var(--app-banner-h,0px))] flex bg-background">
       <CommandPalette />
 
       {/* Sidebar — icon-over-label rail, always visible */}
-      <aside className="bg-sidebar hidden lg:flex flex-col shrink-0 w-[92px] text-sidebar-foreground border-e border-sidebar-border sticky top-0 h-screen">
+      <aside className="bg-sidebar hidden lg:flex flex-col shrink-0 w-[92px] text-sidebar-foreground border-e border-sidebar-border sticky top-[var(--app-banner-h,0px)] h-[calc(100dvh-var(--app-banner-h,0px))]">
         <Brand logo={logo} companyName={companyName} compact />
         <nav className="flex-1 px-2 py-3 space-y-1 overflow-y-auto">
           {desktopItems.map((n) => (
@@ -220,9 +220,9 @@ export default function AppLayout() {
         </div>
       )}
 
-      <main className="flex-1 min-w-0 flex flex-col">
+      <main className={`flex-1 min-w-0 flex flex-col ${isCheckout ? "h-[calc(100dvh-var(--app-banner-h,0px))] overflow-hidden" : ""}`}>
         {/* Top bar */}
-        <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border h-16 flex items-center gap-3 px-4 lg:px-8 shrink-0">
+        <div className={`sticky ${isCheckout ? "top-0" : "top-[var(--app-banner-h,0px)]"} z-40 bg-background/80 backdrop-blur-md border-b border-border h-16 flex items-center gap-3 px-4 lg:px-8 shrink-0`}>
           <button
             onClick={() => setOpen(true)}
             className="lg:hidden p-2 -ms-1 rounded-lg hover:bg-secondary"
@@ -281,13 +281,13 @@ export default function AppLayout() {
           </div>
         </div>
 
-        <div className={isCheckout ? "flex-1 min-h-0" : "flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:pt-8 pb-10 w-full max-w-[1480px] mx-auto animate-fade-in"}>
+        <div className={isCheckout ? "flex-1 min-h-0 flex flex-col" : "flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:pt-8 pb-10 w-full max-w-[1480px] mx-auto animate-fade-in"}>
           {/* Suspense boundary for lazy-loaded route pages (Profits, History,
               Debts, Stock). Fallback is null so the previous page stays
               visible until the new chunk arrives — no flash, no blank. */}
           <AppErrorBoundary resetKey={location.pathname} label="page">
             <Suspense fallback={<div className="flex justify-center py-24"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>}>
-              <LicenseBanner />
+              <div className="shrink-0 empty:hidden"><LicenseBanner /></div>
               {hasFeature(lic, featureOfPath(location.pathname)) ? <Outlet /> : <FeatureLocked />}
             </Suspense>
           </AppErrorBoundary>

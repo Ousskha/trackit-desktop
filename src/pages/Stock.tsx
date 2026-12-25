@@ -359,7 +359,7 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <SearchBar value={q} onChange={setQ} placeholder={t("searchPh")} className="flex-1" />
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-1.5 max-h-[7.5rem] overflow-y-auto overflow-x-hidden pb-1">
               <FilterChip active={!lossView && filter === "all"} onClick={() => showLevels("all")}>
                 {t("allProducts")}
               </FilterChip>
@@ -391,7 +391,7 @@ export default function Stock({ embedded = false }: { embedded?: boolean }) {
                 <StatCard label={t("refunds")} value={fmtMoney(losses.refunds)} />
               </div>
 
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <div className="flex flex-wrap gap-1.5 max-h-[7.5rem] overflow-y-auto overflow-x-hidden pb-1">
                 <FilterChip active={lossFilter === "all"} onClick={() => setLossFilter("all")}>
                   {t("lossAll")} ({losses.rows.length})
                 </FilterChip>

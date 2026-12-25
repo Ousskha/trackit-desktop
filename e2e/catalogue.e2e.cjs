@@ -155,9 +155,9 @@ async function scenario(browser, lang, withLogo) {
   // print path: the same HTML laid out by Chromium's print engine
   const printHtml = await page.evaluate(async () => {
     const m = await import("/src/lib/catalogue/pdf.ts"); const r = await import("/src/lib/catalogue/render.ts");
-    const dd = await import("/src/lib/doc-pdf.ts");
+    const dd = await import("/src/lib/doc-pdf.ts"); const mo = await import("/src/lib/catalogue/model.ts");
     const pages = [...document.querySelectorAll("[data-page] .kt-doc")].map((d) => d.innerHTML);
-    return dd.buildDocDocument({ title: "p", html: r.wrapDoc(pages.join(""), document.querySelector(".kt-doc").lang), widthMm: 210, filename: "x", dir: document.querySelector(".kt-doc").dir, lang: document.querySelector(".kt-doc").lang, extraCss: r.CATALOGUE_CSS + " body{padding:0 !important} @page{size:A4;margin:0} html,body{width:210mm;height:auto}" });
+    return dd.buildDocDocument({ title: "p", html: r.wrapDoc(pages.join(""), document.querySelector(".kt-doc").lang), widthMm: 210, filename: "x", dir: document.querySelector(".kt-doc").dir, lang: document.querySelector(".kt-doc").lang, extraCss: r.catalogueCss(mo.geometry()) + " body{padding:0 !important} @page{size:A4;margin:0} html,body{width:210mm;height:auto}" });
   });
   const p2 = await ctx.newPage(); await p2.setContent(printHtml, { waitUntil: "load" }); await p2.waitForTimeout(800);
   const pp = `${OUT}/print-${T}.pdf`; await p2.pdf({ path: pp, preferCSSPageSize: true, printBackground: true });
