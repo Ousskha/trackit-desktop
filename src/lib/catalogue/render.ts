@@ -22,6 +22,8 @@ export type CatalogueMeta = {
   totalProducts: number;
   totalCategories: number;
   style: ResolvedStyle;
+  /** Preview only: adds drag handles / hide buttons / data attributes. Never set for PDF and print. */
+  interactive?: boolean;
 };
 
 const TXT: Record<CatLang, Record<string, string>> = {
@@ -91,7 +93,7 @@ export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
 
 const PLACEHOLDER = `<svg viewBox="0 0 48 48" fill="none" stroke="#b9b2a4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M24 5 41 14v20L24 43 7 34V14z"/><path d="M7 14l17 9 17-9M24 23v20"/></svg>`;
 
-function card(it: { name: string; image?: string; unit?: string; price: number }, m: CatalogueMeta) {
+function card(it: { id?: number | string; name: string; image?: string; unit?: string; price: number }, m: CatalogueMeta, key?: string) {
   const sh = m.style.show;
   const img = !sh.image ? "" : it.image
     ? `<div class="kt-img"><img src="${esc(it.image)}" alt=""></div>`
@@ -100,6 +102,7 @@ function card(it: { name: string; image?: string; unit?: string; price: number }
     ? `<b>${fmtPrice(it.price, m.lang)}</b><span>${esc(m.currency)}</span>${sh.unit && it.unit ? `<em>/ ${esc(it.unit)}</em>` : ""}`
     : `<b>${TXT[m.lang].noPrice}</b>`}</div>`;
   const name = sh.name ? `<div class="kt-name">${esc(it.name)}</div>` : "";
+  if (m.interactive) return `<div class="kt-card kt-dnd" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${price}<button type="button" class="kt-x" data-act="hide" aria-label="hide">✕</button></div>`;
   return `<div class="kt-card">${img}${name}${price}</div>`;
 }
 
@@ -107,10 +110,10 @@ function block(b: PageBlock, m: CatalogueMeta) {
   const t = TXT[m.lang];
   if (b.kind === "heading") {
     const no = String(b.index).padStart(2, "0");
-    return `<div class="kt-head"><div class="no">${no}</div><div class="tt"><h2>${esc(catLabel(b.category, m.lang))}</h2><div class="ct">${b.count} ${t.products}</div></div><div class="rule"></div></div>`;
+    return `<div class="kt-head${m.interactive ? " kt-dnd-h" : ""}"${m.interactive ? ` data-sec="${esc(b.key ?? "")}"` : ""}><div class="no">${no}</div><div class="tt"><h2>${esc(catLabel(b.category, m.lang))}</h2><div class="ct">${b.count} ${t.products}</div></div><div class="rule"></div></div>`;
   }
   if (b.kind === "continued") return `<div class="kt-cont">${esc(catLabel(b.category, m.lang))} <i>— ${t.cont}</i></div>`;
-  return `<div class="kt-row">${b.items.map((i) => card(i, m)).join("")}</div>`;
+  return `<div class="kt-row">${b.items.map((i) => card(i, m, b.key)).join("")}</div>`;
 }
 
 function cover(m: CatalogueMeta) {

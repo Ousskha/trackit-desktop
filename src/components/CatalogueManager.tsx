@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { isCustomKey, customKey, layoutSections, type CatalogueLayout, type CatalogueSourceProduct } from "@/lib/catalogue/model";
+import { isCustomKey, customKey, layoutSections, setSectionVisible, type CatalogueLayout, type CatalogueSourceProduct } from "@/lib/catalogue/model";
 import { cn } from "@/lib/utils";
 
 const TX = {
@@ -102,6 +102,10 @@ export default function CatalogueManager({
           <div className="flex min-h-0 flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="eyebrow">{x.products} — {current ? titleOf(current) : ""}</span>
+              <span className="flex gap-1">
+                <Button variant="ghost" size="sm" data-testid="cat-select-all" onClick={() => current && onChange(setSectionVisible(products, layout, current.key, true, { includeUnpriced, locale }))}>{lang === "ar" ? "تحديد الكل" : lang === "fr" ? "Tout cocher" : "Select all"}</Button>
+                <Button variant="ghost" size="sm" data-testid="cat-select-none" onClick={() => current && onChange(setSectionVisible(products, layout, current.key, false, { includeUnpriced, locale }))}>{lang === "ar" ? "إلغاء الكل" : lang === "fr" ? "Tout décocher" : "Select none"}</Button>
+              </span>
               {current?.custom && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteSection(current.key)}><Trash2 className="w-3.5 h-3.5" /> {x.del}</Button>}
             </div>
             <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pe-1" data-testid="cat-products">

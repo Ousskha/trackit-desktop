@@ -29,6 +29,8 @@ export type CatalogueItem = {
 };
 
 export type CatalogueSection = {
+  /** Stable section key (category name, or c:<id> for a custom section). */
+  key?: string;
   /** Category name as stored; "" = products without a category. */
   category: string;
   items: CatalogueItem[];
@@ -167,7 +169,7 @@ export function buildSectionsWithLayout(products: CatalogueSourceProduct[], layo
   const wanted = opts.categories ? new Set(opts.categories) : null;
   return layoutSections(products, layout, opts)
     .filter((s) => s.custom || !wanted || wanted.has(s.key))
-    .map((s) => ({ category: s.title, items: s.items.filter((i) => !i.excluded).map(({ excluded: _e, ...rest }) => rest) }))
+    .map((s) => ({ key: s.key, category: s.title, items: s.items.filter((i) => !i.excluded).map(({ excluded: _e, ...rest }) => rest) }))
     .filter((s) => s.items.length > 0);
 }
 
@@ -239,9 +241,9 @@ export function geometry(style: CatalogueStyle = {}): Geo {
 /* ------------------------------ pagination ------------------------------ */
 
 export type PageBlock =
-  | { kind: "heading"; category: string; index: number; count: number }
-  | { kind: "continued"; category: string }
-  | { kind: "row"; items: CatalogueItem[] };
+  | { kind: "heading"; category: string; key?: string; index: number; count: number }
+  | { kind: "continued"; category: string; key?: string }
+  | { kind: "row"; items: CatalogueItem[]; key?: string };
 
 export type CataloguePage = { blocks: PageBlock[] };
 
@@ -259,18 +261,59 @@ export function paginate(sections: CatalogueSection[], geo: Geo = geometry()): C
     if (!s.items.length) return;
     // a heading is never left alone at the bottom: it needs room for one row too
     if (y > 0 && y + geo.headingH + geo.rowH > geo.contentH) flush();
-    cur.blocks.push({ kind: "heading", category: s.category, index: si + 1, count: s.items.length });
+    cur.blocks.push({ kind: "heading", category: s.category, key: s.key, index: si + 1, count: s.items.length });
     y += geo.headingH;
     for (let i = 0; i < s.items.length; i += geo.cols) {
       if (y + geo.rowH > geo.contentH) {
         flush();
-        cur.blocks.push({ kind: "continued", category: s.category });
+        cur.blocks.push({ kind: "continued", category: s.category, key: s.key });
         y += geo.contH;
       }
-      cur.blocks.push({ kind: "row", items: s.items.slice(i, i + geo.cols) });
+      cur.blocks.push({ kind: "row", items: s.items.slice(i, i + geo.cols), key: s.key });
       y += step;
     }
   });
   flush();
   return pages;
+}
+
+/* ------------------- direct manipulation (drag & drop in the preview) ------------------- */
+
+const moveInList = <T,>(arr: T[], item: T, beforeItem: T | null): T[] => {
+  const rest = arr.filter((x) => x !== item);
+  const at = beforeItem === null ? -1 : rest.indexOf(beforeItem);
+  if (at < 0) rest.push(item); else rest.splice(at, 0, item);
+  return rest;
+};
+
+/** Drop a product into `targetKey`, before `beforeId` (null = at the end). The product's real category is never touched. */
+export function moveProductInLayout(products: CatalogueSourceProduct[], layout: CatalogueLayout, id: number | string, targetKey: string, beforeId: number | string | null, opts: { includeUnpriced?: boolean; locale?: string } = {}): CatalogueLayout {
+  const secs = layoutSections(products, layout, opts);
+  const target = secs.find((s) => s.key === targetKey);
+  const ids = (target?.items.map((i) => String(i.id)) || []).filter((v) => v !== String(id));
+  const at = beforeId === null ? -1 : ids.indexOf(String(beforeId));
+  if (at < 0) ids.push(String(id)); else ids.splice(at, 0, String(id));
+  const own = products.find((p) => String(p.id ?? p.name) === String(id));
+  const placement = { ...(layout.placement || {}) };
+  if (own && (own.category || "").trim() === targetKey) delete placement[String(id)]; else placement[String(id)] = targetKey;
+  const productOrder: Record<string, (number | string)[]> = {};
+  for (const [k, v] of Object.entries(layout.productOrder || {})) productOrder[k] = v.filter((x) => String(x) !== String(id));
+  // freeze the whole target order so the dropped position is exact
+  productOrder[targetKey] = ids;
+  return { ...layout, placement, productOrder };
+}
+
+/** Move a whole section before `beforeKey` (null = last). */
+export function moveSectionInLayout(products: CatalogueSourceProduct[], layout: CatalogueLayout, key: string, beforeKey: string | null, opts: { includeUnpriced?: boolean; locale?: string } = {}): CatalogueLayout {
+  const keys = layoutSections(products, layout, opts).map((s) => s.key);
+  return { ...layout, order: moveInList(keys, key, beforeKey) };
+}
+
+/** Show / hide every product of a section at once (never deletes anything). */
+export function setSectionVisible(products: CatalogueSourceProduct[], layout: CatalogueLayout, key: string, visible: boolean, opts: { includeUnpriced?: boolean; locale?: string } = {}): CatalogueLayout {
+  const sec = layoutSections(products, layout, opts).find((s) => s.key === key);
+  const ids = new Set((sec?.items || []).map((i) => String(i.id)));
+  const ex = new Set((layout.excluded || []).map(String));
+  for (const id of ids) visible ? ex.delete(id) : ex.add(id);
+  return { ...layout, excluded: [...ex] };
 }

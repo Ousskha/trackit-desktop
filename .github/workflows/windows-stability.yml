@@ -94,6 +94,10 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-builder.e2e.cjs
+      - name: Catalogue drag and drop in the preview
+        if: always()
+        shell: bash
+        run: node e2e/catalogue-dnd.e2e.cjs
       - name: Text editor audit (all fields)
         if: always()
         shell: bash

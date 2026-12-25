@@ -9,18 +9,19 @@ import { Button } from "@/components/ui/button";
 import { useProducts, useSettings } from "@/lib/live-store";
 import { useT } from "@/hooks/use-t";
 import dict from "@/locales/catalogue-pdf";
-import { buildSectionsWithLayout, orderCategories, paginate, geometry, resolveStyle, type CatalogueLayout, type CatalogueStyle, type Geo } from "@/lib/catalogue/model";
+import { buildSectionsWithLayout, layoutSections, moveProductInLayout, moveSectionInLayout, orderCategories, paginate, geometry, resolveStyle, type CatalogueLayout, type CatalogueStyle, type Geo } from "@/lib/catalogue/model";
 import { renderPages, wrapDoc, catalogueCss, type CatLang, type CatalogueMeta } from "@/lib/catalogue/render";
 import { Input } from "@/components/ui/input";
+import { Eye } from "lucide-react";
 import { canShareFiles } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
 const mmPx = (mm: number) => (mm * 96) / 25.4;
 
 const DX = {
-  ar: { design: "التصميم والتخطيط", title: "عنوان الكتالوج", subtitle: "عنوان فرعي", format: "حجم الصفحة", orient: "الاتجاه", portrait: "عمودي", landscape: "أفقي", cols: "منتجات في السطر", image: "حجم الصورة", text: "حجم النص", spacing: "التباعد", s: "صغير", m: "متوسط", l: "كبير", compact: "مضغوط", normal: "عادي", airy: "واسع", theme: "السمة", orange: "أبيض وبرتقالي", classic: "كلاسيكي", cover: "صفحة الغلاف", show: "المعلومات المعروضة", image_: "الصورة", name: "الاسم", price: "الثمن", unit: "الوحدة" },
-  fr: { design: "Design et mise en page", title: "Titre du catalogue", subtitle: "Sous-titre", format: "Format de page", orient: "Orientation", portrait: "Portrait", landscape: "Paysage", cols: "Produits par ligne", image: "Taille de l'image", text: "Taille du texte", spacing: "Espacement", s: "Petit", m: "Moyen", l: "Grand", compact: "Compact", normal: "Normal", airy: "Aéré", theme: "Thème", orange: "Blanc et orange", classic: "Classique", cover: "Page de couverture", show: "Informations affichées", image_: "Image", name: "Nom", price: "Prix", unit: "Unité" },
-  en: { design: "Design & layout", title: "Catalogue title", subtitle: "Subtitle", format: "Page format", orient: "Orientation", portrait: "Portrait", landscape: "Landscape", cols: "Products per row", image: "Image size", text: "Text size", spacing: "Spacing", s: "Small", m: "Medium", l: "Large", compact: "Compact", normal: "Normal", airy: "Airy", theme: "Theme", orange: "White & orange", classic: "Classic", cover: "Cover page", show: "Displayed information", image_: "Image", name: "Name", price: "Price", unit: "Unit" },
+  ar: { design: "التصميم والتخطيط", title: "عنوان الكتالوج", subtitle: "عنوان فرعي", format: "حجم الصفحة", orient: "الاتجاه", portrait: "عمودي", landscape: "أفقي", cols: "منتجات في السطر", image: "حجم الصورة", text: "حجم النص", spacing: "التباعد", s: "صغير", m: "متوسط", l: "كبير", compact: "مضغوط", normal: "عادي", airy: "واسع", theme: "السمة", orange: "أبيض وبرتقالي", classic: "كلاسيكي", cover: "صفحة الغلاف", dndHint: "اضغط مطولاً على بطاقة منتج (أو اسحبها بالماوس) ثم أفلتها في المكان المطلوب. اسحب عنوان القسم لتغيير ترتيب الأقسام. زر ✕ يخفي المنتج من الكتالوج دون حذفه.", hidden: "منتجات مخفية", showAll: "إظهار الكل", show: "المعلومات المعروضة", image_: "الصورة", name: "الاسم", price: "الثمن", unit: "الوحدة" },
+  fr: { design: "Design et mise en page", title: "Titre du catalogue", subtitle: "Sous-titre", format: "Format de page", orient: "Orientation", portrait: "Portrait", landscape: "Paysage", cols: "Produits par ligne", image: "Taille de l'image", text: "Taille du texte", spacing: "Espacement", s: "Petit", m: "Moyen", l: "Grand", compact: "Compact", normal: "Normal", airy: "Aéré", theme: "Thème", orange: "Blanc et orange", classic: "Classique", cover: "Page de couverture", dndHint: "Maintenez une carte produit (ou glissez-la à la souris) puis déposez-la où vous voulez. Glissez le titre d'une section pour la déplacer. Le bouton ✕ masque le produit du catalogue sans le supprimer.", hidden: "Produits masqués", showAll: "Tout afficher", show: "Informations affichées", image_: "Image", name: "Nom", price: "Prix", unit: "Unité" },
+  en: { design: "Design & layout", title: "Catalogue title", subtitle: "Subtitle", format: "Page format", orient: "Orientation", portrait: "Portrait", landscape: "Landscape", cols: "Products per row", image: "Image size", text: "Text size", spacing: "Spacing", s: "Small", m: "Medium", l: "Large", compact: "Compact", normal: "Normal", airy: "Airy", theme: "Theme", orange: "White & orange", classic: "Classic", cover: "Cover page", dndHint: "Press and hold a product card (or drag it with the mouse), then drop it where you want. Drag a section title to move the whole section. The ✕ button hides a product from the catalogue without deleting it.", hidden: "Hidden products", showAll: "Show all", show: "Displayed information", image_: "Image", name: "Name", price: "Price", unit: "Unit" },
 } as const;
 
 /** "د.م." / "DH": an Arabic symbol never appears on a French/English catalogue. */
@@ -30,11 +31,36 @@ function currencyFor(raw: string | undefined, lang: CatLang) {
   return !c || /[\u0600-\u06FF]/.test(c) ? "DH" : c;
 }
 
-/** Scaled, real page layout: the same HTML/CSS the PDF and the printer use. */
-function PagePreview({ pages, lang, geo, theme }: { pages: string[]; lang: CatLang; geo: Geo; theme: "orange" | "classic" }) {
+const PREVIEW_CSS = `
+.kt-dnd{position:relative;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-touch-callout:none}
+.kt-dnd-h{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.kt-dnd:hover{outline:.5mm solid var(--accent)}
+.kt-dnd-h:hover{outline:.5mm dashed var(--accent)}
+.kt-x{position:absolute;top:1.2mm;inset-inline-end:1.2mm;width:6mm;height:6mm;border-radius:50%;border:0;background:rgba(31,36,48,.78);color:#fff;font-size:3.2mm;line-height:6mm;padding:0;cursor:pointer;opacity:0;z-index:3}
+.kt-dnd:hover .kt-x{opacity:1}
+@media (hover:none){.kt-x{opacity:.85}}
+.kt-src{opacity:.3}
+`;
+
+type DropTarget =
+  | { kind: "product"; key: string; before: string | null; rect: { x: number; y: number; w: number; h: number } }
+  | { kind: "section"; before: string | null; rect: { x: number; y: number; w: number; h: number } };
+
+/**
+ * Scaled, real page layout: the same HTML/CSS the PDF and the printer use, plus direct manipulation:
+ * press-and-hold (touch) or drag (mouse) a product card / section heading, drop it where you want.
+ */
+function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, onHide }: {
+  pages: string[]; lang: CatLang; geo: Geo; theme: "orange" | "classic";
+  onMoveProduct: (id: string, key: string, before: string | null) => void;
+  onMoveSection: (key: string, before: string | null) => void;
+  onHide: (id: string) => void;
+}) {
   const PX_W = mmPx(geo.w), PX_H = mmPx(geo.h);
   const host = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
+  const [drop, setDrop] = useState<DropTarget | null>(null);
+  const [dragging, setDragging] = useState(false);
   useEffect(() => {
     const el = host.current;
     if (!el) return;
@@ -46,18 +72,152 @@ function PagePreview({ pages, lang, geo, theme }: { pages: string[]; lang: CatLa
   const cols = w >= 900 ? 3 : w >= 560 ? 2 : 1;
   const gap = 20;
   const scale = w ? Math.min(1, (w - gap * (cols - 1)) / cols / PX_W) : 0.4;
+  const scaleRef = useRef(scale); scaleRef.current = scale;
+  const cb = useRef({ onMoveProduct, onMoveSection, onHide }); cb.current = { onMoveProduct, onMoveSection, onHide };
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const rtl = lang === "ar";
+    let st: null | { src: HTMLElement; kind: "product" | "section"; id: string; key: string; sx: number; sy: number; pid: number; touch: boolean; timer?: ReturnType<typeof setTimeout>; active: boolean; ghost?: HTMLElement; ox: number; oy: number; target: DropTarget | null; px: number; py: number; scroller?: ReturnType<typeof setInterval> } = null;
+    let suppressClick = false;
+
+    const rectOf = (r: DOMRect) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
+    const cardsOf = (key: string) => [...el.querySelectorAll<HTMLElement>(`.kt-dnd[data-sec="${CSS.escape(key)}"]`)];
+    const sectionKeys = () => { const out: string[] = []; el.querySelectorAll<HTMLElement>(".kt-dnd-h").forEach((h) => { const k = h.dataset.sec ?? ""; if (!out.includes(k)) out.push(k); }); return out; };
+
+    const compute = (x: number, y: number): DropTarget | null => {
+      if (!st) return null;
+      const at = document.elementFromPoint(x, y) as HTMLElement | null;
+      if (!at || !el.contains(at)) return null;
+      const tcard = at.closest<HTMLElement>(".kt-dnd");
+      const thead = at.closest<HTMLElement>(".kt-dnd-h");
+      if (st.kind === "product") {
+        if (tcard && tcard !== st.src) {
+          const r = tcard.getBoundingClientRect();
+          const key = tcard.dataset.sec ?? "";
+          const firstHalf = rtl ? x > r.left + r.width / 2 : x < r.left + r.width / 2;
+          const list = cardsOf(key).filter((c) => c !== st.src);
+          const i = list.indexOf(tcard);
+          const before = firstHalf ? tcard.dataset.pid! : (list[i + 1]?.dataset.pid ?? null);
+          const barX = firstHalf !== rtl ? r.left : r.right;
+          return { kind: "product", key, before, rect: { x: barX - 2, y: r.top, w: 4, h: r.height } };
+        }
+        if (thead) {
+          const key = thead.dataset.sec ?? "";
+          const first = cardsOf(key).filter((c) => c !== st!.src)[0];
+          const r = thead.getBoundingClientRect();
+          return { kind: "product", key, before: first?.dataset.pid ?? null, rect: { x: r.left, y: r.bottom - 2, w: r.width, h: 4 } };
+        }
+        return null;
+      }
+      // section drag
+      const refEl = thead || tcard;
+      if (!refEl) return null;
+      const key = refEl.dataset.sec ?? "";
+      if (key === st.key) return null;
+      const keys = sectionKeys();
+      const head = el.querySelector<HTMLElement>(`.kt-dnd-h[data-sec="${CSS.escape(key)}"]`);
+      const r = (head || refEl).getBoundingClientRect();
+      const upper = thead ? true : y < refEl.getBoundingClientRect().top + refEl.getBoundingClientRect().height / 2;
+      if (upper) return { kind: "section", before: key, rect: { x: r.left, y: r.top - 3, w: r.width, h: 5 } };
+      const next = keys[keys.indexOf(key) + 1] ?? null;
+      const cs = cardsOf(key); const last = cs[cs.length - 1]?.getBoundingClientRect() ?? r;
+      return { kind: "section", before: next === st.key ? (keys[keys.indexOf(next) + 1] ?? null) : next, rect: { x: r.left, y: last.bottom - 2, w: r.width, h: 5 } };
+    };
+
+    const begin = () => {
+      if (!st || st.active) return;
+      st.active = true; setDragging(true);
+      const r = st.src.getBoundingClientRect();
+      st.ox = st.sx - r.left; st.oy = st.sy - r.top;
+      const g = document.createElement("div");
+      g.className = "kt-doc"; g.setAttribute("dir", rtl ? "rtl" : "ltr");
+      const sc = scaleRef.current;
+      g.style.cssText = `position:fixed;left:0;top:0;z-index:9999;pointer-events:none;width:${r.width / sc}px;transform-origin:0 0;transform:translate(${r.left}px,${r.top}px) scale(${sc});opacity:.92;box-shadow:0 10px 30px rgba(0,0,0,.35);border-radius:8px;`;
+      const clone = st.src.cloneNode(true) as HTMLElement; clone.querySelector(".kt-x")?.remove(); clone.classList.remove("kt-dnd");
+      clone.style.width = `${r.width / sc}px`;
+      g.appendChild(clone); document.body.appendChild(g); st.ghost = g;
+      st.src.classList.add("kt-src");
+      document.documentElement.style.cursor = "grabbing";
+      st.scroller = setInterval(() => { if (!st) return; if (st.py < 90) window.scrollBy(0, -18); else if (st.py > innerHeight - 90) window.scrollBy(0, 18); const t = compute(st.px, st.py); st.target = t; setDrop(t); }, 60);
+    };
+    const finish = (commit: boolean) => {
+      if (!st) return;
+      const s = st; st = null;
+      clearTimeout(s.timer); clearInterval(s.scroller);
+      s.ghost?.remove(); s.src.classList.remove("kt-src");
+      document.documentElement.style.cursor = "";
+      setDrop(null); setDragging(false);
+      if (s.active) {
+        suppressClick = true; setTimeout(() => (suppressClick = false), 0);
+        const t = s.target;
+        if (commit && t) { t.kind === "product" ? cb.current.onMoveProduct(s.id, t.key, t.before) : cb.current.onMoveSection(s.key, t.before); }
+      }
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      const t = e.target as HTMLElement;
+      if (t.closest(".kt-x")) return;
+      const card = t.closest<HTMLElement>(".kt-dnd"); const head = t.closest<HTMLElement>(".kt-dnd-h");
+      const src = card || head; if (!src) return;
+      const touch = e.pointerType !== "mouse";
+      st = { src, kind: card ? "product" : "section", id: card?.dataset.pid ?? "", key: src.dataset.sec ?? "", sx: e.clientX, sy: e.clientY, pid: e.pointerId, touch, active: false, ox: 0, oy: 0, target: null, px: e.clientX, py: e.clientY };
+      if (touch) st.timer = setTimeout(begin, 350);
+    };
+    const move = (e: PointerEvent) => {
+      if (!st || e.pointerId !== st.pid) return;
+      st.px = e.clientX; st.py = e.clientY;
+      if (!st.active) {
+        const d = Math.hypot(e.clientX - st.sx, e.clientY - st.sy);
+        if (st.touch) { if (d > 10) { clearTimeout(st.timer); st = null; } return; }
+        if (d > 5) begin(); else return;
+      }
+      if (!st) return;
+      if (st.ghost) st.ghost.style.transform = `translate(${e.clientX - st.ox}px,${e.clientY - st.oy}px) scale(${scaleRef.current})`;
+      const t = compute(e.clientX, e.clientY); st.target = t; setDrop(t);
+      if (e.cancelable) e.preventDefault();
+    };
+    const up = (e: PointerEvent) => { if (st && e.pointerId === st.pid) finish(true); };
+    const cancel = (e: PointerEvent) => { if (st && e.pointerId === st.pid) finish(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && st?.active) { e.stopImmediatePropagation(); finish(false); } };
+    const touchMove = (e: TouchEvent) => { if (st?.active && e.cancelable) e.preventDefault(); };
+    const click = (e: MouseEvent) => {
+      if (suppressClick) { e.stopPropagation(); e.preventDefault(); return; }
+      const x = (e.target as HTMLElement).closest<HTMLElement>(".kt-x");
+      if (x) { const c = x.closest<HTMLElement>(".kt-dnd"); if (c?.dataset.pid) cb.current.onHide(c.dataset.pid); }
+    };
+    const ctx = (e: Event) => { if ((e.target as HTMLElement).closest(".kt-dnd, .kt-dnd-h")) e.preventDefault(); };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("click", click, true);
+    el.addEventListener("contextmenu", ctx);
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+    document.addEventListener("touchmove", touchMove, { passive: false });
+    return () => {
+      finish(false);
+      el.removeEventListener("pointerdown", down); el.removeEventListener("click", click, true); el.removeEventListener("contextmenu", ctx);
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true); document.removeEventListener("touchmove", touchMove);
+    };
+  }, [lang]);
+
   return (
-    <div ref={host} className="w-full">
-      <style>{catalogueCss(geo, theme)}</style>
+    <div ref={host} className="w-full" data-dragging={dragging ? "1" : "0"}>
+      <style>{catalogueCss(geo, theme)}{PREVIEW_CSS}</style>
       <div className="flex flex-wrap justify-center" style={{ gap }} data-testid="cat-preview">
         {pages.map((html, i) => (
           <div key={i} className="shadow-md border border-border bg-white" data-page={i + 1}
-            style={{ width: PX_W * scale, height: PX_H * scale, overflow: "hidden" }}>
+            style={{ width: PX_W * scale, height: PX_H * scale, overflow: "hidden", direction: "ltr" }}>
             <div style={{ width: PX_W, height: PX_H, transform: `scale(${scale})`, transformOrigin: "top left" }}
               dangerouslySetInnerHTML={{ __html: wrapDoc(html, lang) }} />
           </div>
         ))}
       </div>
+      {drop && <div data-testid="cat-drop-indicator" className="pointer-events-none fixed z-[9998] rounded bg-primary shadow-[0_0_0_2px_hsl(var(--background))]"
+        style={{ left: drop.rect.x, top: drop.rect.y, width: drop.rect.w, height: drop.rect.h }} />}
     </div>
   );
 }
@@ -111,6 +271,15 @@ export default function CataloguePdf() {
     totalCategories: sections.length,
   }), [docLang, settings, sections, style]);
   const pages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo), meta) : []), [sections, meta, geo]);
+  // Preview = the very same pages plus drag handles / hide buttons (never part of the PDF or print output).
+  const previewPages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo), { ...meta, interactive: true }) : []), [sections, meta, geo]);
+  const lopts = { includeUnpriced, locale };
+  const onMoveProduct = (id: string, key: string, before: string | null) => setLayout(moveProductInLayout(products, layout, id, key, before, lopts));
+  const onMoveSection = (key: string, before: string | null) => setLayout(moveSectionInLayout(products, layout, key, before, lopts));
+  const onHide = (id: string) => setLayout({ ...layout, excluded: [...new Set([...(layout.excluded || []).map(String), id])] });
+  const onShow = (id: string) => setLayout({ ...layout, excluded: (layout.excluded || []).map(String).filter((x) => x !== id) });
+  const hiddenItems = useMemo(() => layoutSections(products, layout, lopts).flatMap((s) => s.items.filter((i) => i.excluded).map((i) => ({ id: String(i.id), name: i.name, section: s.title }))), [products, layout, includeUnpriced, locale]);
+
 
   const toggle = (name: string) => setPicked((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name]));
   const canRun = pages.length > 0 && !busy;
@@ -260,8 +429,19 @@ export default function CataloguePdf() {
             {pages.length} {t("pages")} · {meta.totalProducts} {t("products")}
           </span>
         </div>
+        <p className="text-xs text-muted-foreground mb-2" data-testid="cat-dnd-hint">{dx.dndHint}</p>
+        {hiddenItems.length > 0 && (
+          <div className="glass-card rounded-xl p-3 mb-3 flex flex-wrap items-center gap-2 text-sm" data-testid="cat-hidden">
+            <span className="text-muted-foreground">{dx.hidden} ({hiddenItems.length})</span>
+            {hiddenItems.slice(0, 60).map((h) => (
+              <button key={h.id} type="button" data-testid="cat-show-hidden" onClick={() => onShow(h.id)} title={h.section}
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-xs hover:bg-muted"><Eye className="w-3 h-3" />{h.name}</button>
+            ))}
+            <button type="button" className="text-primary text-xs hover:underline" onClick={() => setLayout({ ...layout, excluded: [] })}>{dx.showAll}</button>
+          </div>
+        )}
         {pages.length ? (
-          <div className="rounded-2xl bg-muted/50 p-4 sm:p-6"><PagePreview pages={pages} lang={docLang} geo={geo} theme={style.theme} /></div>
+          <div className="rounded-2xl bg-muted/50 p-4 sm:p-6"><PagePreview pages={previewPages} lang={docLang} geo={geo} theme={style.theme} onMoveProduct={onMoveProduct} onMoveSection={onMoveSection} onHide={onHide} /></div>
         ) : (
           <div className="glass-card rounded-2xl p-10 text-center text-muted-foreground" data-testid="cat-empty">
             {mode === "pick" && !picked.length ? t("pickAtLeast") : t("empty")}
