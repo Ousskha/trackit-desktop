@@ -65,7 +65,7 @@ export default function ProductDialog({
 
   useEffect(() => {
     if (!open) return;
-    warmupCutout();
+    const warm = setTimeout(warmupCutout, 1500); // let the dialog settle first
     setName(product?.name || "");
     setUnit(product?.unit || t("unitDefault"));
     setCategory(product?.category || "");
@@ -78,6 +78,7 @@ export default function ProductDialog({
     setMarginWholesale(String(product?.marginWholesale ?? 3));
     setMarginSpecial(String(product?.marginSpecial ?? 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => clearTimeout(warm);
   }, [open, product?.id]);
 
   const categories = useMemo(

@@ -76,10 +76,13 @@ const run = async (b, lang) => {
   // 6) real export
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), page.getByTestId("cat-pdf").click()]);
   const pdf = `${OUT}/${T}.pdf`; await dl.saveAs(pdf);
-  const info = execSync(`pdfinfo "${pdf}"`).toString(); const np = +/Pages:\s+(\d+)/.exec(info)[1]; const sz = /Page size:\s+([\d.]+) x ([\d.]+)/.exec(info);
+  let np, sz, havePoppler = true;
+  try { const info = execSync(`pdfinfo "${pdf}"`, { stdio: ["ignore", "pipe", "ignore"] }).toString(); np = +/Pages:\s+(\d+)/.exec(info)[1]; sz = /Page size:\s+([\d.]+) x ([\d.]+)/.exec(info); }
+  catch { // no poppler (Windows runner): read the page tree straight from the PDF bytes
+    havePoppler = false; const raw = fs.readFileSync(pdf).toString("latin1"); np = (raw.match(/\/Type\s*\/Page[^s]/g) || []).length; const mb = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/.exec(raw); sz = [null, mb[1], mb[2]]; }
   ok(np === pages, `[${T}] PDF pages (${np}) == preview pages (${pages})`);
   ok(+sz[1] > +sz[2] && Math.abs(+sz[1] - 841.9) < 3, `[${T}] PDF is A4 landscape (${sz[1]}x${sz[2]} pt)`);
-  execSync(`pdftoppm -r 70 -png -f 2 -l 2 "${pdf}" "${OUT}/pdf-${T}"`); execSync(`pdftoppm -r 70 -png -f 1 -l 1 "${pdf}" "${OUT}/pdfcover-${T}"`);
+  if (havePoppler) { execSync(`pdftoppm -r 70 -png -f 2 -l 2 "${pdf}" "${OUT}/pdf-${T}"`); execSync(`pdftoppm -r 70 -png -f 1 -l 1 "${pdf}" "${OUT}/pdfcover-${T}"`); }
   ok(errs.length === 0, `[${T}] no page errors ${errs.slice(0, 2)}`);
   // persistence of the arrangement
   await page.reload(); await page.waitForSelector("[data-testid=cat-preview] .kt-head", { timeout: 30000 }); await page.waitForTimeout(800);
