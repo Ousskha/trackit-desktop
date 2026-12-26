@@ -16,7 +16,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await name.fill("Keep Me Product");
   await dlg.locator('input[type="file"]').setInputFiles(photo);
   await dlg.locator('img[alt="preview"]').first().waitFor({ timeout: 60000 });
-  const state = async () => ({ name: await name.inputValue(), img: await dlg.locator('img[alt="preview"]').count(), min: await dlg.locator('input[type="number"]').first().inputValue(), unit: await dlg.getByPlaceholder(/unit|kg|pcs/i).first().inputValue().catch(() => "?"), open: await page.locator('[role="dialog"]').count() });
+  const state = async () => ({ name: await name.inputValue(), img: await dlg.locator('img[alt="preview"]').count(), min: await dlg.locator('input[type="number"]').first().inputValue(), unit: await dlg.getByPlaceholder(/unit|kg|pcs/i).first().inputValue({ timeout: 500 }).catch(() => "?"), open: await page.locator('[role="dialog"]').count() });
   const expectKept = async (label, extra = {}) => { const s = await state(); ok(s.name === "Keep Me Product" && s.img >= 1 && s.open >= 1 && Object.entries(extra).every(([k, v]) => s[k] === v), `${label} → form intact (${JSON.stringify(s)})`); };
   // low-stock alert field
   await page.screenshot({ path: "/tmp/pf1.png" }); console.log("dialogs:", await page.locator("[role=dialog]").count(), "numberInputs:", await dlg.locator("input[type=number]").count(), "inputs:", await dlg.locator("input").count());
@@ -24,8 +24,8 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await expectKept("click + type in low-stock alert", { min: "12" });
   await dlg.getByRole("button", { name: "kg", exact: true }).click(); await expectKept("unit chip");
   // category select + new category
-  await dlg.getByText(/Choose category|Select category/i).first().click().catch(() => {}); await page.waitForTimeout(300);
-  await page.locator("[role=option], [cmdk-item]").first().click().catch(() => {}); await page.waitForTimeout(200);
+  await dlg.getByText(/Choose category|Select category/i).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300);
+  await page.locator("[role=option], [cmdk-item]").first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(200);
   await expectKept("category picker");
   // keyboard icon open/close
   await name.click(); await page.locator('button[data-vk-ui][aria-label="Keyboard"], button[data-vk-ui][aria-label="لوحة المفاتيح"], button[data-vk-ui][aria-label="Clavier"]').click(); await page.waitForTimeout(300);

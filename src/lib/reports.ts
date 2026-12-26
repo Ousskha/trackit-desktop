@@ -76,8 +76,9 @@ export function fmt(lang: Lang) {
     moneyC: (n: number) => `${num(n, 2)} ${cur}`,
     qty: (n: number) => (Number.isFinite(n) ? n : 0).toLocaleString(loc, { maximumFractionDigits: 3 }),
     date: (ts: number) => new Date(ts).toLocaleDateString(loc, { year: "numeric", month: "2-digit", day: "2-digit" }),
+    // LTR isolate (U+2066…U+2069) keeps "26/12/26, 09:27" in reading order inside RTL text.
     dt: (ts: number) =>
-      new Date(ts).toLocaleString(loc, { year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }),
+      `\u2066${new Date(ts).toLocaleString(loc, { year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}\u2069`,
   };
 }
 

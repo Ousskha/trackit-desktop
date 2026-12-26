@@ -142,7 +142,7 @@ export function renderPages(pages: CataloguePage[], m: CatalogueMeta): string[] 
   pages.forEach((p, i) => {
     out.push(`<section class="kt-page"><div class="kt-run"><b>${esc(m.companyName)}</b><span>${esc(runTitle)}</span></div>
     <div class="kt-body">${p.blocks.map((b) => block(b, m)).join("")}</div>
-    <div class="kt-foot"><span>${esc(m.companyName)}</span><span class="n"><bdi dir="ltr">${i + (withCover ? 2 : 1)} / ${total}</bdi></span></div></section>`);
+    <div class="kt-foot"><span>${esc((m.style.footer || "").trim() || m.companyName)}</span><span class="n"><bdi dir="ltr">${i + (withCover ? 2 : 1)} / ${total}</bdi></span></div></section>`);
   });
   return out;
 }

@@ -98,6 +98,10 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-dnd.e2e.cjs
+      - name: Multiple catalogues, page breaks, footer
+        if: always()
+        shell: bash
+        run: node e2e/catalogue-multi.e2e.cjs
       - name: Invoice cancellation (void)
         if: always()
         shell: bash

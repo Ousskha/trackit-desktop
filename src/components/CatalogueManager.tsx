@@ -6,6 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isCustomKey, customKey, layoutSections, setSectionVisible, type CatalogueLayout, type CatalogueSourceProduct } from "@/lib/catalogue/model";
 import { cn } from "@/lib/utils";
+import { CX } from "@/locales/catalogue-multi";
+import { FileText } from "lucide-react";
 
 const TX = {
   ar: { title: "ترتيب الكتالوج", sections: "الأقسام", products: "المنتجات", add: "قسم جديد", name: "اسم القسم", reset: "العودة للترتيب التلقائي", first: "أول القسم", last: "آخر القسم", move: "نقل إلى قسم", include: "ضمن الكتالوج", uncategorized: "بدون فئة", saved: "الترتيب يُحفظ تلقائياً. الفئة الأصلية للمنتج لا تتغير.", hint: "اسحب الصفوف لإعادة الترتيب أو استعمل الأسهم.", none: "لا منتجات", del: "حذف القسم", empty: "قسم فارغ" },
@@ -26,6 +28,9 @@ export default function CatalogueManager({
   lang: "ar" | "fr" | "en"; locale: string; includeUnpriced: boolean;
 }) {
   const x = TX[lang] || TX.en;
+  const cx = CX[lang] || CX.en;
+  const brk = new Set(layout.breakBefore || []);
+  const toggleBreak = (key: string) => { const n = new Set(brk); n.has(key) ? n.delete(key) : n.add(key); onChange({ ...layout, breakBefore: [...n] }); };
   const sections = useMemo(() => layoutSections(products, layout, { includeUnpriced, locale }), [products, layout, includeUnpriced, locale]);
   const [sel, setSel] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -77,7 +82,7 @@ export default function CatalogueManager({
           {/* sections */}
           <div className="flex min-h-0 flex-col gap-2">
             <div className="flex items-center justify-between"><span className="eyebrow">{x.sections}</span>
-              <Button variant="ghost" size="sm" onClick={() => onChange({})}><RotateCcw className="w-3.5 h-3.5" /> {x.reset}</Button></div>
+              <Button variant="ghost" size="sm" onClick={() => onChange({ style: layout.style })}><RotateCcw className="w-3.5 h-3.5" /> {x.reset}</Button></div>
             <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pe-1" data-testid="cat-sections">
               {sections.map((s, i) => (
                 <div key={s.key} draggable
@@ -88,6 +93,7 @@ export default function CatalogueManager({
                   <GripVertical className="w-4 h-4 text-muted-foreground cursor-grab shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{titleOf(s)}{s.custom ? " ★" : ""}</span>
                   <span className="text-[11px] text-muted-foreground num">{s.items.filter((p) => !p.excluded).length}</span>
+                  <button type="button" data-testid={`cat-break-${i}`} aria-pressed={brk.has(s.key)} title={cx.newPage} className={cn("p-0.5 rounded hover:bg-secondary", brk.has(s.key) && "bg-primary text-primary-foreground")} onClick={(e) => { e.stopPropagation(); toggleBreak(s.key); }}><FileText className="w-3.5 h-3.5" /></button>
                   <button type="button" aria-label="up" className="p-0.5 rounded hover:bg-secondary" onClick={(e) => { e.stopPropagation(); moveSection(i, i - 1); }}><ArrowUp className="w-3.5 h-3.5" /></button>
                   <button type="button" aria-label="down" className="p-0.5 rounded hover:bg-secondary" onClick={(e) => { e.stopPropagation(); moveSection(i, i + 1); }}><ArrowDown className="w-3.5 h-3.5" /></button>
                 </div>

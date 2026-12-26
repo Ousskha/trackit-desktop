@@ -121,6 +121,8 @@ export type CatalogueLayout = {
   productOrder?: Record<string, (number | string)[]>;
   /** Product ids left out of the catalogue. */
   excluded?: (number | string)[];
+  /** Section keys that always start on a new page (user-controlled page breaks). */
+  breakBefore?: string[];
   /** Look & layout of the exported document. */
   style?: CatalogueStyle;
 };
@@ -187,11 +189,13 @@ export type CatalogueStyle = {
   spacing?: "compact" | "normal" | "airy";
   theme?: "orange" | "classic";
   cover?: boolean;
+  /** Optional footer text printed on every product page (defaults to the company name). */
+  footer?: string;
   show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean };
 };
 
 export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
-  title: "", subtitle: "", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
+  title: "", subtitle: "", footer: "", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
   spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true },
 };
 
@@ -247,7 +251,8 @@ export type PageBlock =
 
 export type CataloguePage = { blocks: PageBlock[] };
 
-export function paginate(sections: CatalogueSection[], geo: Geo = geometry()): CataloguePage[] {
+export function paginate(sections: CatalogueSection[], geo: Geo = geometry(), breakBefore: string[] = []): CataloguePage[] {
+  const brk = new Set(breakBefore);
   const pages: CataloguePage[] = [];
   let cur: CataloguePage = { blocks: [] };
   let y = 0;
@@ -260,7 +265,7 @@ export function paginate(sections: CatalogueSection[], geo: Geo = geometry()): C
   sections.forEach((s, si) => {
     if (!s.items.length) return;
     // a heading is never left alone at the bottom: it needs room for one row too
-    if (y > 0 && y + geo.headingH + geo.rowH > geo.contentH) flush();
+    if (y > 0 && (y + geo.headingH + geo.rowH > geo.contentH || (s.key !== undefined && brk.has(s.key)))) flush();
     cur.blocks.push({ kind: "heading", category: s.category, key: s.key, index: si + 1, count: s.items.length });
     y += geo.headingH;
     for (let i = 0; i < s.items.length; i += geo.cols) {

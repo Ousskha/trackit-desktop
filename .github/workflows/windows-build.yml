@@ -101,8 +101,15 @@ jobs:
           $msi = Get-ChildItem target/release/bundle/msi -Filter 'Trackit Master*.msi' | Select-Object -First 1
           $r = Start-Process msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart /l*v msi-install.log" -Wait -PassThru
           if ($r.ExitCode -ne 0) { Get-Content msi-install.log -Tail 40; throw "MSI install failed: $($r.ExitCode)" }
-          $exe = Get-ChildItem "$env:ProgramFiles","${env:ProgramFiles(x86)}","$env:LOCALAPPDATA\Programs" -Recurse -Filter 'trackit-master.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) { throw "MSI did not install trackit-master.exe" }
+          # Look only inside folders named like the product (a full recursive scan of Program Files takes minutes).
+          $roots = @("$env:ProgramFiles","${env:ProgramFiles(x86)}","$env:LOCALAPPDATA\Programs","$env:LOCALAPPDATA") | Where-Object { $_ -and (Test-Path $_) }
+          $dirs = $roots | ForEach-Object { Get-ChildItem $_ -Directory -Filter '*Trackit*' -ErrorAction SilentlyContinue }
+          $exe = $dirs | ForEach-Object { Get-ChildItem $_.FullName -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue } | Where-Object { $_.Name -match 'trackit' -and $_.Name -notmatch 'uninst' } | Select-Object -First 1
+          if (-not $exe) {
+            Write-Host "Installed folders: $($dirs.FullName -join ', ')"
+            Select-String -Path msi-install.log -Pattern 'Installation (success|failed)|INSTALLDIR|TARGETDIR|APPLICATIONFOLDER|Return value 3' | Select-Object -Last 15 | ForEach-Object { Write-Host $_.Line }
+            throw "MSI did not install a Trackit Master executable"
+          }
           Start-Process msiexec.exe -ArgumentList "/x `"$($msi.FullName)`" /qn /norestart" -Wait
           Write-Host "MSI installer smoke test passed: $($exe.FullName)"
       - uses: actions/upload-artifact@v4
@@ -151,7 +158,7 @@ jobs:
         if: always()
         with:
           name: windows-e2e-logs-and-screenshots
-          path: ${{ github.workspace }}/../tk-e2e/**/*.png
+          path: D:/a/trackit-desktop/tk-e2e/**/*.png
           if-no-files-found: ignore
           retention-days: 7
 

@@ -13,7 +13,9 @@ import { buildSectionsWithLayout, layoutSections, moveProductInLayout, moveSecti
 import { renderPages, wrapDoc, catalogueCss, type CatLang, type CatalogueMeta } from "@/lib/catalogue/render";
 import { Input } from "@/components/ui/input";
 import { Eye } from "lucide-react";
-import { canShareFiles } from "@/lib/platform";
+import { canShareFiles, confirmAction } from "@/lib/platform";
+import { CX } from "@/locales/catalogue-multi";
+import { resolveCatalogues, activeOf, createCatalogue, duplicateCatalogue, updateCatalogue, deleteCatalogue, type SavedCatalogue } from "@/lib/catalogue/store";
 import { cn } from "@/lib/utils";
 
 const mmPx = (mm: number) => (mm * 96) / 25.4;
@@ -228,20 +230,55 @@ export default function CataloguePdf() {
   const settings = useSettings();
   const [mode, setMode] = useState<"all" | "pick">("all");
   const [picked, setPicked] = useState<string[]>([]);
-  const [docLang, setDocLang] = useState<CatLang>(uiLang);
+  const [docLang, setDocLangState] = useState<CatLang>(uiLang);
   const [includeUnpriced, setIncludeUnpriced] = useState(false);
   const [busy, setBusy] = useState<null | "pdf" | "print" | "share">(null);
   const [manage, setManage] = useState(false);
-  // Manual arrangement: kept in the existing settings row (no new table / schema change).
-  const savedLayout = settings?.catalogueLayout;
+  // Independent catalogues live in the existing settings row (settings.catalogues). The legacy single
+  // layout (settings.catalogueLayout) is only copied into the first catalogue, never altered.
+  const cx = CX[(uiLang as "ar" | "fr" | "en")] || CX.en;
+  const [cats, setCats] = useState<SavedCatalogue[]>([]);
+  const [activeId, setActiveId] = useState("");
   const [layout, setLayoutState] = useState<CatalogueLayout>({});
+  const catsRef = useRef<SavedCatalogue[]>([]);
+  const activeRef = useRef("");
   const loaded = useRef(false);
-  useEffect(() => { if (settings && !loaded.current) { loaded.current = true; setLayoutState(savedLayout || {}); } }, [settings, savedLayout]);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
+  const persist = (list: SavedCatalogue[], id: string) => {
+    catsRef.current = list; activeRef.current = id;
+    setCats(list); setActiveId(id);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => { if (settings?.id) db.settings.update(settings.id, { catalogues: catsRef.current, activeCatalogueId: activeRef.current }).catch(() => toast.error(t("failed"))); }, 300);
+  };
+  useEffect(() => {
+    if (!settings || loaded.current) return;
+    loaded.current = true;
+    const list = resolveCatalogues(settings.catalogues, settings.catalogueLayout, uiLang as CatLang, cx.defaultName);
+    const a = activeOf(list, settings.activeCatalogueId);
+    catsRef.current = list; activeRef.current = a.id;
+    setCats(list); setActiveId(a.id); setLayoutState(a.layout || {}); setDocLangState(a.lang || (uiLang as CatLang));
+  }, [settings]);
   const setLayout = (l: CatalogueLayout) => {
     setLayoutState(l);
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => { if (settings?.id) db.settings.update(settings.id, { catalogueLayout: l }).catch(() => toast.error(t("failed"))); }, 300);
+    if (activeRef.current) persist(updateCatalogue(catsRef.current, activeRef.current, { layout: l }), activeRef.current);
+  };
+  const setDocLang = (v: CatLang) => {
+    setDocLangState(v);
+    if (activeRef.current) persist(updateCatalogue(catsRef.current, activeRef.current, { lang: v }), activeRef.current);
+  };
+  const switchTo = (id: string) => {
+    const a = catsRef.current.find((c) => c.id === id); if (!a) return;
+    setLayoutState(a.layout || {}); setDocLangState(a.lang); persist(catsRef.current, id);
+  };
+  const active = cats.find((c) => c.id === activeId);
+  const onNew = () => { const r = createCatalogue(catsRef.current, `${cx.newName} ${catsRef.current.length + 1}`, docLang); setLayoutState({}); persist(r.list, r.id); };
+  const onDup = () => { if (!active) return; const r = duplicateCatalogue(catsRef.current, active.id, `${cx.copyOf} ${active.name}`); const c = r.list.find((x) => x.id === r.id)!; setLayoutState(c.layout); persist(r.list, r.id); };
+  const onDel = async () => {
+    if (!active) return;
+    if (cats.length <= 1) { toast.error(cx.lastOne); return; }
+    if (!(await confirmAction(cx.confirmDel))) return;
+    const list = deleteCatalogue(catsRef.current, active.id); const n = list[0];
+    setLayoutState(n.layout || {}); setDocLangState(n.lang); persist(list, n.id);
   };
 
   const locale = docLang === "ar" ? "ar" : docLang;
@@ -270,9 +307,9 @@ export default function CataloguePdf() {
     totalProducts: sections.reduce((n, s) => n + s.items.length, 0),
     totalCategories: sections.length,
   }), [docLang, settings, sections, style]);
-  const pages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo), meta) : []), [sections, meta, geo]);
+  const pages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo, layout.breakBefore), meta) : []), [sections, meta, geo, layout.breakBefore]);
   // Preview = the very same pages plus drag handles / hide buttons (never part of the PDF or print output).
-  const previewPages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo), { ...meta, interactive: true }) : []), [sections, meta, geo]);
+  const previewPages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo, layout.breakBefore), { ...meta, interactive: true }) : []), [sections, meta, geo, layout.breakBefore]);
   const lopts = { includeUnpriced, locale };
   const onMoveProduct = (id: string, key: string, before: string | null) => setLayout(moveProductInLayout(products, layout, id, key, before, lopts));
   const onMoveSection = (key: string, before: string | null) => setLayout(moveSectionInLayout(products, layout, key, before, lopts));
@@ -341,6 +378,25 @@ export default function CataloguePdf() {
         }
       />
 
+      <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3" data-testid="cat-bar">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm space-y-1 block min-w-[200px]"><span className="text-muted-foreground">{cx.mine} ({cats.length})</span>
+            <select data-testid="cat-select" value={activeId} onChange={(e) => switchTo(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm">
+              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></label>
+          <label className="text-sm space-y-1 block flex-1 min-w-[200px]"><span className="text-muted-foreground">{cx.name}</span>
+            <Input data-testid="cat-name" value={active?.name || ""} maxLength={80} onChange={(e) => persist(updateCatalogue(catsRef.current, activeId, { name: e.target.value }), activeId)} /></label>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" data-testid="cat-new" onClick={onNew}>{cx.newCat}</Button>
+            <Button variant="secondary" size="sm" data-testid="cat-dup" onClick={onDup}>{cx.dup}</Button>
+            <Button variant="ghost" size="sm" className="text-destructive" data-testid="cat-del" onClick={onDel}>{cx.del}</Button>
+          </div>
+        </div>
+        <label className="text-sm space-y-1 block"><span className="text-muted-foreground">{cx.desc}</span>
+          <Input data-testid="cat-desc" value={active?.description || ""} maxLength={240} onChange={(e) => persist(updateCatalogue(catsRef.current, activeId, { description: e.target.value }), activeId)} /></label>
+        <p className="text-xs text-muted-foreground">{cx.saved}</p>
+      </div>
+
       <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 font-semibold"><BookOpen className="w-4 h-4" /> {t("step1")}</div>
@@ -393,6 +449,8 @@ export default function CataloguePdf() {
             <Input data-testid="cat-title" value={layout.style?.title || ""} onChange={(e) => setStyle({ title: e.target.value })} maxLength={200} /></label>
           <label className="text-sm space-y-1 block"><span className="text-muted-foreground">{dx.subtitle}</span>
             <Input data-testid="cat-subtitle" value={layout.style?.subtitle || ""} onChange={(e) => setStyle({ subtitle: e.target.value })} maxLength={240} /></label>
+          <label className="text-sm space-y-1 block sm:col-span-2"><span className="text-muted-foreground">{cx.footer}</span>
+            <Input data-testid="cat-footer" value={layout.style?.footer || ""} onChange={(e) => setStyle({ footer: e.target.value })} maxLength={160} placeholder={cx.footerPh} /></label>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
           <div className="flex items-center gap-2"><span className="text-muted-foreground">{dx.format}</span>

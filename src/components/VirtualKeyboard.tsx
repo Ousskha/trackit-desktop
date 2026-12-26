@@ -1,4 +1,4 @@
-import { UI_LABELS } from "@/lib/ui-labels";
+import { UI_LABELS, VK_KEYS } from "@/lib/ui-labels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Keyboard, Delete, ArrowBigUp, X, ChevronUp, ChevronDown, CornerDownLeft, Maximize2 } from "lucide-react";
@@ -286,10 +286,10 @@ export default function VirtualKeyboard() {
           <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
             <span className="text-[11px] font-medium text-muted-foreground">{lang === "ar" ? "لوحة المفاتيح — عربي" : lang === "fr" ? "Clavier — Français (AZERTY)" : "Keyboard — English"}</span>
             <div className="flex gap-1">
-              <button type="button" className="h-7 w-7 rounded-md border border-border flex items-center justify-center" onClick={() => setDockTop((d) => !d)} aria-label="Move">
+              <button type="button" className="h-7 w-7 rounded-md border border-border flex items-center justify-center" onClick={() => setDockTop((d) => !d)} aria-label={VK_KEYS[lang as keyof typeof VK_KEYS]?.move || "Move"}>
                 {dockTop ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
               </button>
-              <button type="button" className="h-7 w-7 rounded-md border border-border flex items-center justify-center" onClick={() => setOpen(false)} aria-label="Close">
+              <button type="button" className="h-7 w-7 rounded-md border border-border flex items-center justify-center" onClick={() => setOpen(false)} aria-label={VK_KEYS[lang as keyof typeof VK_KEYS]?.close || "Close"}>
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -299,20 +299,20 @@ export default function VirtualKeyboard() {
             {layout.rows.map((row, i) => (
               <div key={i} className="flex gap-1">
                 {i === layout.rows.length - 1 && lang !== "ar" && (
-                  <button type="button" className={`${keyCls} max-w-[56px] ${shift ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setShift((s) => !s)} aria-label="Shift"><ArrowBigUp className="w-4 h-4 mx-auto" /></button>
+                  <button type="button" className={`${keyCls} max-w-[56px] ${shift ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setShift((s) => !s)} aria-label={VK_KEYS[lang as keyof typeof VK_KEYS]?.shift || "Shift"}><ArrowBigUp className="w-4 h-4 mx-auto" /></button>
                 )}
                 {row.map((k) => <button key={k} type="button" className={keyCls} onClick={() => press(k)}>{shift && lang !== "ar" ? k.toUpperCase() : k}</button>)}
                 {i === layout.rows.length - 1 && (
-                  <button type="button" className={`${keyCls} max-w-[64px]`} onClick={() => press("BACK")} aria-label="Backspace"><Delete className="w-4 h-4 mx-auto" /></button>
+                  <button type="button" className={`${keyCls} max-w-[64px]`} onClick={() => press("BACK")} aria-label={VK_KEYS[lang as keyof typeof VK_KEYS]?.backspace || "Backspace"}><Delete className="w-4 h-4 mx-auto" /></button>
                 )}
               </div>
             ))}
             {layout.extra && <div className="flex gap-1">{layout.extra.map((k) => <button key={k} type="button" className={keyCls} onClick={() => press(k)}>{shift && lang !== "ar" ? k.toUpperCase() : k}</button>)}</div>}
             <div className="flex gap-1">
               {PUNCT.slice(0, 6).map((k) => <button key={k} type="button" className={`${keyCls} max-w-[44px]`} onClick={() => press(k)}>{k}</button>)}
-              <button type="button" className={`${keyCls} flex-[4]`} onClick={() => press(" ")} aria-label="Space">␣</button>
+              <button type="button" className={`${keyCls} flex-[4]`} onClick={() => press(" ")} aria-label={VK_KEYS[lang as keyof typeof VK_KEYS]?.space || "Space"}>␣</button>
               {PUNCT.slice(6).map((k) => <button key={k} type="button" className={`${keyCls} max-w-[44px]`} onClick={() => press(k)}>{k}</button>)}
-              <button type="button" className={`${keyCls} max-w-[64px] bg-primary text-primary-foreground`} onClick={() => press("ENTER")} aria-label="Enter"><CornerDownLeft className="w-4 h-4 mx-auto" /></button>
+              <button type="button" className={`${keyCls} max-w-[64px] bg-primary text-primary-foreground`} onClick={() => press("ENTER")} aria-label={VK_KEYS[lang as keyof typeof VK_KEYS]?.enter || "Enter"}><CornerDownLeft className="w-4 h-4 mx-auto" /></button>
             </div>
           </div>
         </div>

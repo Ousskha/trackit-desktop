@@ -320,6 +320,9 @@ export interface Settings {
   id?: number;
   /** Catalogue PDF: manual section/product order, custom sections, exclusions (see lib/catalogue/model). */
   catalogueLayout?: import("./catalogue/model").CatalogueLayout;
+  /** Independent saved catalogues (each with its own layout/style/language). Non-indexed settings fields: no schema change. */
+  catalogues?: import("./catalogue/store").SavedCatalogue[];
+  activeCatalogueId?: string;
   companyName: string;
   logo?: string;
   currency: string;
