@@ -1,6 +1,7 @@
 import { db, type Product, type Settings, type StockMovement } from "./db";
 import { showInvoicePreview, type InvoicePreviewPayload } from "./invoice-preview";
 import { dirOf, localeOf, type Lang } from "./i18n";
+import expensesDict from "../locales/expenses";
 
 /* ------------------------------------------------------------------ */
 /* labels (ar / fr / en)                                               */
@@ -28,14 +29,14 @@ export const L = {
     cur: "DH", stockTitle: "Rapport de stock", periodTitle: "Rapport de période", date: "Date", period: "Période",
     all: "Toute la période", n: "#", product: "Produit", unit: "Unité", category: "Catégorie", qty: "Qté",
     cost: "Prix d'achat", p1: "Prix 1 (normal)", p2: "Prix 2 (gros)", p3: "Prix 3 (spécial)", value: "Valeur du stock",
-    profit1: "Profit 1", profit2: "Profit 2", profit3: "Profit 3", unitProfit: "Profit/unité", total: "Total",
+    profit1: "Bénéfice 1", profit2: "Bénéfice 2", profit3: "Bénéfice 3", unitProfit: "Bénéfice/unité", total: "Total",
     products: "Nombre de produits", units: "Total unités", costValue: "Valeur du stock au prix d'achat",
-    saleValue: "Valeur du stock au prix de vente", expProfit: "Profit prévu sur ce stock", at: "au prix",
+    saleValue: "Valeur du stock au prix de vente", expProfit: "Bénéfice prévu sur ce stock", at: "au prix",
     summary: "Résumé", sales: "Ventes", revenue: "Chiffre de ventes", cogs: "Coût des marchandises vendues", gross: "Marge brute",
     expenses: "Dépenses", net: "Bénéfice net", purchases: "Achats", purchTotal: "Total des achats",
     paid: "Payé", remaining: "Reste", stockIn: "Entrées en stock", stockOut: "Sorties de stock",
     collected: "Paiements encaissés", paidOut: "Paiements versés", count: "Nombre", invoice: "Facture", customer: "Client",
-    supplier: "Fournisseur", payment: "Paiement", items: "Articles", profit: "Profit", price: "Prix", amount: "Montant",
+    supplier: "Fournisseur", payment: "Paiement", items: "Articles", profit: "Bénéfice", price: "Prix", amount: "Montant",
     type: "Type", before: "Avant", after: "Après", ref: "Référence", desc: "Description", topProducts: "Produits les plus vendus",
     sold: "Vendu", movements: "Mouvements de stock", payments: "Paiements", none: "Aucune donnée", page: "Page",
     cash: "Espèces", card: "Carte", transfer: "Virement", credit: "Crédit", cheque: "Chèque", other: "Autre", walkin: "Client de passage",
@@ -221,7 +222,7 @@ export async function showPeriodReport(s: Settings, lang: Lang, start?: number, 
   body += movements.map((m: StockMovement) => `<tr><td>${f.dt(m.date)}</td><td>${esc(t.types[m.type] || m.type)}</td><td class="l" colspan="2">${esc(m.productName)}</td><td>${f.qty(Math.abs(m.quantity))}</td><td>${f.qty(m.stockBefore)}</td><td>${f.qty(m.stockAfter)}</td><td>${m.unitCost != null ? f.money(m.unitCost) : ""}</td><td>${esc(m.reference || m.partyName || "")}</td></tr>`).join("") || empty(C);
 
   body += sec(`${t.expenses} (${expenses.length})`, C) + hd([t.date, t.desc, "", t.category, "", "", "", t.payment, t.amount]);
-  body += expenses.map((e: any) => `<tr><td>${f.date(e.date)}</td><td class="l" colspan="2">${esc(e.description)}</td><td>${esc(e.category || "")}</td><td colspan="3"></td><td>${esc(pmLabel(e.paymentMethod))}</td><td>${f.money(e.amount)}</td></tr>`).join("") || empty(C);
+  body += expenses.map((e: any) => `<tr><td>${f.date(e.date)}</td><td class="l" colspan="2">${esc(e.description)}</td><td>${esc(expenseCategoryLabel(e.category, lang))}</td><td colspan="3"></td><td>${esc(pmLabel(e.paymentMethod))}</td><td>${f.money(e.amount)}</td></tr>`).join("") || empty(C);
   if (expenses.length) body += `<tr class="tot"><td colspan="8">${t.total}</td><td>${f.money(expTotal)}</td></tr>`;
 
   body += sec(`${t.payments} (${payments.length})`, C) + hd([t.date, t.type, t.invoice, t.customer + " / " + t.supplier, "", "", "", t.payment, t.amount]);
@@ -237,4 +238,19 @@ export async function showPeriodReport(s: Settings, lang: Lang, start?: number, 
    ${kpi(t.stockIn, f.qty(inQty))}${kpi(t.stockOut, f.qty(outQty))}${kpi(`${t.collected} / ${t.paidOut}`, `${f.money(payIn)} / ${f.money(payOut)}`)}
   </div><table><colgroup><col style="width:12%"><col style="width:9%"><col style="width:14%"><col style="width:9%"><col style="width:26%"><col style="width:9%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tbody>${body}</tbody></table>`;
   showInvoicePreview(payload(lang, t.periodTitle, `period-report-${new Date().toISOString().slice(0, 10)}.pdf`, html));
+}
+
+/**
+ * Expense categories are stored as the label the user saw when typing the expense. For the built-in
+ * categories, show the label in the CURRENT language (the stored value is never changed); custom
+ * categories are shown exactly as typed.
+ */
+export function expenseCategoryLabel(stored: string | undefined, lang: Lang): string {
+  const v = (stored || "").trim();
+  if (!v) return "";
+  for (const key of Object.keys(expensesDict.ar)) {
+    if (!key.startsWith("cat") || key === "category") continue;
+    for (const l of ["ar", "fr", "en"] as const) if (expensesDict[l]?.[key] === v) return expensesDict[lang]?.[key] ?? v;
+  }
+  return v;
 }

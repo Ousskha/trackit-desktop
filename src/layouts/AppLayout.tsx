@@ -38,7 +38,7 @@ import TrackitLogo from "@/components/TrackitLogo";
 import CommandPalette from "@/components/CommandPalette";
 import TopBarControls from "@/components/TopBarControls";
 import { useLanguage } from "@/components/LanguageProvider";
-import { format } from "date-fns";
+import { localeOf } from "@/lib/i18n";
 import { useLicense, hasFeature } from "@/lib/license/runtime";
 import { LicenseBanner, FeatureLocked } from "@/components/LicenseUI";
 import type { Feature } from "@/lib/license/core";
@@ -118,8 +118,8 @@ export default function AppLayout() {
   const [todayLabel, setTodayLabel] = useState("");
 
   useEffect(() => {
-    setTodayLabel(format(new Date(), "EEEE, d MMMM yyyy"));
-  }, []);
+    setTodayLabel(new Date().toLocaleDateString(localeOf(lang), { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+  }, [lang]);
 
   useEffect(() => {
     return subscribeRestoreMode((active) => {

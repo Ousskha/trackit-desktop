@@ -31,6 +31,7 @@ const TXT: Record<CatLang, Record<string, string>> = {
   fr: { catalogue: "Catalogue produits", products: "produits", categories: "catégories", uncategorized: "Autres produits", cont: "suite", page: "Page", of: "sur", noPrice: "—" },
   en: { catalogue: "Product catalogue", products: "products", categories: "categories", uncategorized: "Other products", cont: "continued", page: "Page", of: "of", noPrice: "—" },
 };
+const HIDE: Record<CatLang, string> = { ar: "إخفاء", fr: "Masquer", en: "Hide" };
 const LOCALE: Record<CatLang, string> = { ar: "ar-MA-u-nu-latn", fr: "fr-FR", en: "en-US" };
 
 export const esc = (s: unknown) =>
@@ -102,7 +103,7 @@ function card(it: { id?: number | string; name: string; image?: string; unit?: s
     ? `<b>${fmtPrice(it.price, m.lang)}</b><span>${esc(m.currency)}</span>${sh.unit && it.unit ? `<em>/ ${esc(it.unit)}</em>` : ""}`
     : `<b>${TXT[m.lang].noPrice}</b>`}</div>`;
   const name = sh.name ? `<div class="kt-name">${esc(it.name)}</div>` : "";
-  if (m.interactive) return `<div class="kt-card kt-dnd" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${price}<button type="button" class="kt-x" data-act="hide" aria-label="hide">✕</button></div>`;
+  if (m.interactive) return `<div class="kt-card kt-dnd" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${price}<button type="button" class="kt-x" data-act="hide" aria-label="${esc(HIDE[m.lang])}" title="${esc(HIDE[m.lang])}">✕</button></div>`;
   return `<div class="kt-card">${img}${name}${price}</div>`;
 }
 

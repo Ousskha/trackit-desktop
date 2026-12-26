@@ -38,6 +38,12 @@ export async function confirmAction(message: string): Promise<boolean> {
 
 export type SaveResult = "saved" | "cancelled";
 
+function asciiFilename(filename: string): string {
+  const ext = /\.[A-Za-z0-9]+$/.exec(filename)?.[0] ?? ".pdf";
+  const tail = filename.replace(ext, "").replace(/[^\x20-\x7e]+/g, " ").trim().replace(/\s+/g, "-").replace(/^-+|-+$/g, "");
+  return `document${tail ? "-" + tail : ""}${ext}`;
+}
+
 function webDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -67,7 +73,10 @@ export async function saveFile(blob: Blob, filename: string): Promise<SaveResult
     await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
     return "saved";
   }
-  webDownload(blob, filename);
+  // Headless Chromium (and some embedded browsers) drop a non-ASCII `download` name entirely
+  // ("download", no extension), so the browser build falls back to an ASCII-safe name.
+  // The desktop app keeps the localized name (native save dialog).
+  webDownload(blob, /^[\x20-\x7e]+$/.test(filename) ? filename : asciiFilename(filename));
   return "saved";
 }
 

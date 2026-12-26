@@ -36,8 +36,23 @@ export function requestDownloadNext() {
   downloadTimer = setTimeout(() => (downloadNext = false), 8000);
 }
 
+/** File name in the document's own language: localized title (letters of any language, digits) + the original date/number suffix. */
+export function localizedFilename(title: string, filename: string): string {
+  const ext = /\.[A-Za-z0-9]+$/.exec(filename)?.[0] ?? ".pdf";
+  const stem = title
+    .replace(/[^\p{L}\p{N}._ -]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, "-")
+    .slice(0, 80);
+  if (!stem) return filename;
+  const date = /\d{4}-\d{2}-\d{2}/.exec(filename)?.[0];
+  const base = date && !stem.includes(date) ? `${stem}-${date}` : stem;
+  return base + ext;
+}
+
 export function showInvoicePreview(payload: InvoicePreviewPayload) {
-  const out = downloadNext ? { ...payload, autoDownload: true } : payload;
+  const named = { ...payload, filename: localizedFilename(payload.title, payload.filename) };
+  const out = downloadNext ? { ...named, autoDownload: true } : named;
   downloadNext = false;
   listeners.forEach((l) => l(out));
 }

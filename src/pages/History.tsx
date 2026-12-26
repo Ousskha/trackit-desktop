@@ -5,7 +5,7 @@ import { db, ensureSettings, type PaymentMethod, type Sale } from "@/lib/db";
 import { fmtMoney } from "@/lib/format";
 import { localeOf, type Lang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, Pencil, Plus, ShoppingCart, Truck, X } from "lucide-react";
+import { Ban, ChevronDown, Pencil, Plus, ShoppingCart, Truck, X } from "lucide-react";
 import {
   printSaleDoc,
   saleDocPayload,
@@ -33,6 +33,9 @@ import DateRangeFilter, {
 } from "@/components/ui/date-range-filter";
 import { useT } from "@/hooks/use-t";
 import dict from "@/locales/history";
+import voidDict from "@/locales/invoice-void";
+import VoidInvoiceDialog, { type VoidTarget } from "@/components/VoidInvoiceDialog";
+import type { VoidInfo } from "@/lib/db";
 import filtersDict from "@/locales/filters";
 import FilterSheet, { FilterGroup } from "@/components/ui/filter-sheet";
 import SortSelect from "@/components/ui/sort-select";
@@ -58,6 +61,9 @@ type PurchaseGroup = {
   note?: string;
   discount?: number;
   paymentMethod?: PaymentMethod;
+  rowIds: number[];
+  voided?: VoidInfo;
+  voidedTotal?: number;
   items: { productId: number; productName: string; quantity: number; unitPrice: number; lineTotal: number }[];
 };
 
@@ -71,7 +77,12 @@ const METHOD_LABEL: Record<PaymentMethod, string> = {
 const SaleHistoryRow = memo(function SaleHistoryRow({ sale, autoOpen }: { sale: Sale; autoOpen?: boolean }) {
   const { t, lang } = useT(dict);
   const nav = useNavigate();
+  const { t: tv } = useT(voidDict);
+  const [voidT, setVoidT] = useState<VoidTarget | null>(null);
   const [open, setOpen] = useState(!!autoOpen);
+  const v = sale.voided;
+  const shownItems = v ? ((v.original.items as Sale["items"]) || []) : sale.items;
+  const shownTotal = v ? Number(v.original.total || 0) : sale.total;
 
   const openDoc = async (docType: DocType) => {
     const s = await ensureSettings();
@@ -85,24 +96,25 @@ const SaleHistoryRow = memo(function SaleHistoryRow({ sale, autoOpen }: { sale: 
   };
 
   return (
-    <div>
+    <div data-void={v ? "1" : undefined} className={v ? "opacity-70" : undefined}>
+      <VoidInvoiceDialog target={voidT} onClose={() => setVoidT(null)} />
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen((x) => !x)}
         className="w-full flex items-center gap-3 px-4 py-3 text-start hover:bg-secondary/40 transition-colors"
       >
         <DateBlock date={sale.date} lang={lang} />
         <div className="min-w-0 flex-1">
           <p className="font-medium text-sm truncate">{sale.customerName || t("cashCustomer")}</p>
           <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-            {sale.items.map((i) => i.productName).join(" · ")}
+            {shownItems.map((i) => i.productName).join(" · ")}
           </p>
         </div>
         <div className="shrink-0 text-end space-y-1">
-          <p className="num font-semibold text-sm">{fmtMoney(sale.total)}</p>
+          <p className={`num font-semibold text-sm ${v ? "line-through" : ""}`}>{fmtMoney(shownTotal)}</p>
           <div className="flex items-center justify-end gap-1">
-            <StatusPill total={sale.total} paid={sale.paid} />
-            <MethodTag method={sale.paymentMethod} />
+            {v ? <span className="rounded-full bg-destructive/15 text-destructive px-2 py-0.5 text-[10px] font-semibold" data-testid="void-badge">{tv("voidBadge")}</span> : <StatusPill total={sale.total} paid={sale.paid} />}
+            {!v && <MethodTag method={sale.paymentMethod} />}
           </div>
         </div>
         <ChevronDown
@@ -112,13 +124,15 @@ const SaleHistoryRow = memo(function SaleHistoryRow({ sale, autoOpen }: { sale: 
 
       {open && (
         <div className="px-4 pb-3 ps-[68px] space-y-2">
-          <ItemLines items={sale.items} />
+          <ItemLines items={shownItems} />
+          {v && <p className="text-[11px] text-destructive" data-testid="void-info">{tv("voidInfo", { date: new Date(v.at).toLocaleString(), by: v.byName || "?", reason: v.reason })}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
             <span className="text-[11px] text-muted-foreground">
-              {t("paid")}: <strong className="num text-foreground">{fmtMoney(sale.paid)}</strong>
+              {t("paid")}: <strong className="num text-foreground">{fmtMoney(v ? Number(v.original.paid || 0) : sale.paid)}</strong>
               {sale.invoiceNumber ? ` · ${t("invoiceNo")} ${sale.invoiceNumber}` : ""}
             </span>
             <div className="flex items-center gap-1">
+              {!v && (<>
               <Button
                 variant="ghost"
                 size="icon"
@@ -128,7 +142,11 @@ const SaleHistoryRow = memo(function SaleHistoryRow({ sale, autoOpen }: { sale: 
               >
                 <Pencil className="w-4 h-4" />
               </Button>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title={tv("cancelInvoice")} aria-label={tv("cancelInvoice")} data-testid={`void-invoice-${sale.id}`} onClick={() => setVoidT({ kind: "sale", id: sale.id! })}>
+                <Ban className="w-4 h-4" />
+              </Button>
               <DocActions onOpen={openDoc} onWhatsApp={openWhatsApp} />
+              </>)}
             </div>
           </div>
         </div>
@@ -141,13 +159,17 @@ const SaleHistoryRow = memo(function SaleHistoryRow({ sale, autoOpen }: { sale: 
   prev.sale.paid === next.sale.paid &&
   prev.sale.customerName === next.sale.customerName &&
   prev.sale.date === next.sale.date &&
-  prev.sale.items === next.sale.items);
+  prev.sale.items === next.sale.items &&
+  prev.sale.voided === next.sale.voided);
 
 /** Memoized purchase history row. */
 const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }: { group: PurchaseGroup; autoOpen?: boolean }) {
   const { t, lang } = useT(dict);
   const nav = useNavigate();
+  const { t: tv } = useT(voidDict);
+  const [voidT, setVoidT] = useState<VoidTarget | null>(null);
   const [open, setOpen] = useState(!!autoOpen);
+  const v = group.voided;
 
   const openDoc = async (docType: DocType) => {
     const s = await ensureSettings();
@@ -189,10 +211,11 @@ const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }:
   };
 
   return (
-    <div>
+    <div data-void={v ? "1" : undefined} className={v ? "opacity-70" : undefined}>
+      <VoidInvoiceDialog target={voidT} onClose={() => setVoidT(null)} />
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen((x) => !x)}
         className="w-full flex items-center gap-3 px-4 py-3 text-start hover:bg-secondary/40 transition-colors"
       >
         <DateBlock date={group.date} lang={lang} />
@@ -203,10 +226,10 @@ const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }:
           </p>
         </div>
         <div className="shrink-0 text-end space-y-1">
-          <p className="num font-semibold text-sm">{fmtMoney(group.total)}</p>
+          <p className={`num font-semibold text-sm ${v ? "line-through" : ""}`}>{fmtMoney(v ? group.voidedTotal || 0 : group.total)}</p>
           <div className="flex items-center justify-end gap-1">
-            <StatusPill total={group.total} paid={group.paid} />
-            <MethodTag method={group.paymentMethod} />
+            {v ? <span className="rounded-full bg-destructive/15 text-destructive px-2 py-0.5 text-[10px] font-semibold" data-testid="void-badge">{tv("voidBadge")}</span> : <StatusPill total={group.total} paid={group.paid} />}
+            {!v && <MethodTag method={group.paymentMethod} />}
           </div>
         </div>
         <ChevronDown
@@ -217,12 +240,14 @@ const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }:
       {open && (
         <div className="px-4 pb-3 ps-[68px] space-y-2">
           <ItemLines items={group.items} />
+          {v && <p className="text-[11px] text-destructive" data-testid="void-info">{tv("voidInfo", { date: new Date(v.at).toLocaleString(), by: v.byName || "?", reason: v.reason })}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
             <span className="text-[11px] text-muted-foreground">
               {t("paid")}: <strong className="num text-foreground">{fmtMoney(group.paid)}</strong>
               {group.invoiceNumber ? ` · ${t("invoiceNo")} ${group.invoiceNumber}` : ""}
             </span>
             <div className="flex items-center gap-1">
+              {!v && (<>
               <Button
                 variant="ghost"
                 size="icon"
@@ -232,7 +257,11 @@ const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }:
               >
                 <Pencil className="w-4 h-4" />
               </Button>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title={tv("cancelInvoice")} aria-label={tv("cancelInvoice")} data-testid={`void-invoice-${group.id}`} onClick={() => setVoidT({ kind: "purchase", ids: group.rowIds })}>
+                <Ban className="w-4 h-4" />
+              </Button>
               <DocActions onOpen={openDoc} onWhatsApp={openWhatsApp} />
+              </>)}
             </div>
           </div>
         </div>
@@ -245,7 +274,8 @@ const PurchaseHistoryRow = memo(function PurchaseHistoryRow({ group, autoOpen }:
   prev.group.paid === next.group.paid &&
   prev.group.supplierName === next.group.supplierName &&
   prev.group.date === next.group.date &&
-  prev.group.items === next.group.items);
+  prev.group.items === next.group.items &&
+  prev.group.voided === next.group.voided);
 
 function DateBlock({ date, lang }: { date: number; lang: Lang }) {
   const d = new Date(date);
@@ -338,13 +368,16 @@ export default function History() {
       const key = p.groupId ? `g${p.groupId}` : `s${p.id}`;
       const productName = productById.get(p.productId) || "?";
       const supplierName = supplierById.get(p.supplierId) || t("supplierFallback");
-      const item = { productId: p.productId, productName, quantity: p.quantity, unitPrice: p.unitPrice, lineTotal: p.total + (p.discount || 0) };
+      const o = p.voided?.original;
+      const item = { productId: p.productId, productName, quantity: o ? Number(o.quantity || 0) : p.quantity, unitPrice: p.unitPrice, lineTotal: o ? Number(o.total || 0) + Number(o.discount || 0) : p.total + (p.discount || 0) };
       const existing = map.get(key);
       if (existing) {
         existing.total += p.total;
         existing.paid += p.paid;
         existing.discount = (existing.discount || 0) + (p.discount || 0);
         existing.items.push(item);
+        existing.rowIds.push(p.id!);
+        if (p.voided) existing.voidedTotal = (existing.voidedTotal || 0) + Number(p.voided.original.total || 0);
         if (!existing.invoiceNumber && p.invoiceNumber) existing.invoiceNumber = p.invoiceNumber;
         if (!existing.supplierId && p.supplierId) existing.supplierId = p.supplierId;
       } else {
@@ -360,6 +393,9 @@ export default function History() {
           note: p.note,
           discount: p.discount || 0,
           paymentMethod: p.paymentMethod,
+          rowIds: [p.id!],
+          voided: p.voided,
+          voidedTotal: p.voided ? Number(p.voided.original.total || 0) : undefined,
           items: [item],
         });
       }

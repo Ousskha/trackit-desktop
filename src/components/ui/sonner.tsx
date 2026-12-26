@@ -1,14 +1,18 @@
 import { useTheme } from "@/components/ThemeProvider";
+import { useLanguage } from "@/components/LanguageProvider";
+import { UI_LABELS } from "@/lib/ui-labels";
 import { Toaster as Sonner, toast } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme } = useTheme();
+  const { lang } = useLanguage();
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
+      containerAriaLabel={UI_LABELS[lang]?.notifications || "Notifications"}
       className="toaster group"
       toastOptions={{
         classNames: {

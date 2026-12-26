@@ -1,7 +1,7 @@
 import { db, type PaymentMethod, type PurchaseBatch, type Sale, type Settings } from "./db";
 import { showInvoicePreview } from "./invoice-preview";
 import { type Lang } from "./i18n";
-import { CSS, L, esc, fmt, head, payload } from "./reports";
+import { CSS, L, esc, fmt, head, payload, expenseCategoryLabel } from "./reports";
 import { returnsImpact } from "./finance";
 
 /**
@@ -65,7 +65,7 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
 
   /* ---- sales (also the base of profit) ---- */
   const loadSales = async (): Promise<(Sale & { _total: number; _profit: number })[]> => {
-    const all = await db.sales.where("date").between(lo, hi, true, true).toArray();
+    const all = (await db.sales.where("date").between(lo, hi, true, true).toArray()).filter((r) => !r.voided);
     const out: (Sale & { _total: number; _profit: number })[] = [];
     for (const sl of all) {
       if (f.customerId !== undefined && sl.customerId !== f.customerId) continue;
@@ -91,7 +91,7 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
 
   /* ---- purchases ---- */
   const loadPurchases = async () => {
-    const rows = (await db.purchases.where("date").between(lo, hi, true, true).toArray()).filter((r: PurchaseBatch) =>
+    const rows = (await db.purchases.where("date").between(lo, hi, true, true).toArray()).filter((r: PurchaseBatch) => !r.voided &&
       (f.supplierId === undefined || r.supplierId === f.supplierId) && (!f.paymentMethod || r.paymentMethod === f.paymentMethod) && itemMatch(r.productId));
     const groups = new Map<string, { date: number; inv: string; sup?: number; total: number; paid: number; n: number; pm?: PaymentMethod }>();
     for (const r of rows) {
@@ -115,9 +115,9 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
     const rows = (await db.expenses.where("date").between(lo, hi, true, true).toArray())
       .filter((e) => (!f.category || e.category === f.category) && (!f.paymentMethod || e.paymentMethod === f.paymentMethod)).sort((a, b) => a.date - b.date);
     const tot = rows.reduce((a, e) => a + e.amount, 0);
-    const byCat = new Map<string, number>(); rows.forEach((e) => byCat.set(e.category || "—", (byCat.get(e.category || "—") || 0) + e.amount));
+    const byCat = new Map<string, number>(); rows.forEach((e) => byCat.set(expenseCategoryLabel(e.category, lang) || "—", (byCat.get(expenseCategoryLabel(e.category, lang) || "—") || 0) + e.amount));
     kpis = kpi(t.count, fm.qty(rows.length)) + kpi(t.total, fm.moneyC(tot)) + [...byCat.entries()].slice(0, 4).map(([c, v]) => kpi(c, fm.moneyC(v))).join("");
-    table = `<table>${th([t.date, t.desc, t.category, t.payment, t.amount])}<tbody>${rows.map((e) => `<tr><td>${fm.date(e.date)}</td><td class="l">${esc(e.description)}</td><td>${esc(e.category || "")}</td><td>${esc(methodLabel(e.paymentMethod))}</td><td>${fm.money(e.amount)}</td></tr>`).join("") || none(5)}<tr class="tot"><td colspan="4">${x.total}</td><td>${fm.money(tot)}</td></tr></tbody></table>`;
+    table = `<table>${th([t.date, t.desc, t.category, t.payment, t.amount])}<tbody>${rows.map((e) => `<tr><td>${fm.date(e.date)}</td><td class="l">${esc(e.description)}</td><td>${esc(expenseCategoryLabel(e.category, lang))}</td><td>${esc(methodLabel(e.paymentMethod))}</td><td>${fm.money(e.amount)}</td></tr>`).join("") || none(5)}<tr class="tot"><td colspan="4">${x.total}</td><td>${fm.money(tot)}</td></tr></tbody></table>`;
   }
 
   /* ---- debts (open balances) ---- */
@@ -174,7 +174,7 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
     title = `${x2.statement} — ${isCust ? custName.get(f.customerId!) : supName.get(f.supplierId!)}`;
     let docsRows = "", invoiced = 0, settled = 0, paymentsHtml = "", credits = 0, cashPaid = 0;
     if (isCust) {
-      const sales = (await db.sales.where("customerId").equals(f.customerId!).toArray()).filter((r) => inRange(r.date, f)).sort((a, b) => a.date - b.date);
+      const sales = (await db.sales.where("customerId").equals(f.customerId!).toArray()).filter((r) => !r.voided && inRange(r.date, f)).sort((a, b) => a.date - b.date);
       const ids = new Set(sales.map((r) => r.id!));
       invoiced = sales.reduce((a, r) => a + r.total, 0); settled = sales.reduce((a, r) => a + Math.min(r.total, r.paid ?? r.total), 0);
       docsRows = sales.map((r) => { const p = Math.min(r.total, r.paid ?? r.total); return `<tr><td>${fm.date(r.date)}</td><td>${esc(r.invoiceNumber || "")}</td><td>${fm.money(r.total)}</td><td>${fm.money(p)}</td><td class="${r.total - p > 0.001 ? "neg" : ""}">${fm.money(Math.max(0, r.total - p))}</td></tr>`; }).join("");
@@ -182,7 +182,7 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
       for (const r of pays) { if (r.kind === "return_credit") credits += r.amount; else cashPaid += r.amount; }
       paymentsHtml = pays.map((r) => `<tr><td>${fm.date(r.date)}</td><td>${esc(r.invoiceNumber || r.docNumber || "")}</td><td>${esc(r.refInvoiceNumber || "")}</td><td>${r.kind === "return_credit" ? esc(x2.credits) : esc(methodLabel(r.paymentMethod))}</td><td>${fm.money(r.amount)}</td></tr>`).join("");
     } else {
-      const rows = (await db.purchases.where("supplierId").equals(f.supplierId!).toArray()).filter((r) => inRange(r.date, f));
+      const rows = (await db.purchases.where("supplierId").equals(f.supplierId!).toArray()).filter((r) => !r.voided && inRange(r.date, f));
       const groups = new Map<string, { date: number; no?: string; total: number; paid: number; ids: number[] }>();
       for (const r of rows) { const k = String(r.groupId ?? `s${r.id}`); const g = groups.get(k) || { date: r.date, no: r.invoiceNumber, total: 0, paid: 0, ids: [] }; g.total += r.total; g.paid += Math.min(r.total, r.paid ?? r.total); g.ids.push(r.id!); groups.set(k, g); }
       const list = [...groups.values()].sort((a, b) => a.date - b.date);
@@ -249,7 +249,7 @@ export async function showFilteredReport(s: Settings, lang: Lang, kind: ReportKi
     const mv = (await db.movements.where("date").between(lo, hi, true, true).toArray()).filter((m) => itemMatch(m.productId)).sort((a, b) => a.date - b.date || (a.id || 0) - (b.id || 0));
     const inQ = mv.reduce((a, m) => a + Math.max(0, m.stockAfter - m.stockBefore), 0), outQ = mv.reduce((a, m) => a + Math.max(0, m.stockBefore - m.stockAfter), 0);
     kpis = kpi(t.count, fm.qty(mv.length)) + kpi(x2.cashIn.replace(/.*/, "+"), fm.qty(inQ), "good") + kpi("−", fm.qty(outQ), "bad");
-    table = `<table>${th([t.date, t.product, x2.mtype, x2.qty, x2.before, x2.after, x2.ref, x2.doc])}<tbody>${mv.map((m) => `<tr><td>${fm.dt(m.date)}</td><td class="l">${esc(m.productName)}</td><td>${esc(m.type)}</td><td>${fm.qty(m.stockAfter - m.stockBefore)}</td><td>${fm.qty(m.stockBefore)}</td><td>${fm.qty(m.stockAfter)}</td><td>${esc(m.reference || "")}</td><td>${esc(m.docNumber || "")}</td></tr>`).join("") || none(8)}</tbody></table>`;
+    table = `<table>${th([t.date, t.product, x2.mtype, x2.qty, x2.before, x2.after, x2.ref, x2.doc])}<tbody>${mv.map((m) => `<tr><td>${fm.dt(m.date)}</td><td class="l">${esc(m.productName)}</td><td>${esc((t.types as Record<string, string>)[m.type] || m.type)}</td><td>${fm.qty(m.stockAfter - m.stockBefore)}</td><td>${fm.qty(m.stockBefore)}</td><td>${fm.qty(m.stockAfter)}</td><td>${esc(m.reference || "")}</td><td>${esc(m.docNumber || "")}</td></tr>`).join("") || none(8)}</tbody></table>`;
   }
 
   if (kind === "stockperf") {

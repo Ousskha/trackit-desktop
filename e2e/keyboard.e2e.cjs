@@ -30,7 +30,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   // keyboard on search
   const search = page.locator("input").first();
   await search.click();
-  const icon = page.locator('button[data-vk-ui][aria-label="Keyboard"]');
+  const icon = page.locator('button[data-vk-ui][aria-label="Keyboard"], button[data-vk-ui][aria-label="لوحة المفاتيح"], button[data-vk-ui][aria-label="Clavier"]');
   await icon.waitFor({ timeout: 3000 }).catch(() => {});
   ok(await icon.isVisible(), "keyboard icon appears on focused text field");
   ok((await page.locator("text=Clavier — Français").count()) === 0, "keyboard does NOT open by itself");
@@ -47,7 +47,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   const dlgInput = page.locator('[role="dialog"] input:not([type=file]):not([type=number])').first();
   if (await dlgInput.count()) {
     await dlgInput.click();
-    await page.locator('button[data-vk-ui][aria-label="Keyboard"]').click();
+    await page.locator('button[data-vk-ui][aria-label="Keyboard"], button[data-vk-ui][aria-label="لوحة المفاتيح"], button[data-vk-ui][aria-label="Clavier"]').click();
     await page.locator("div[data-vk-ui] button", { hasText: /^é$/ }).click();
     ok((await dlgInput.inputValue()).includes("é"), "keyboard works inside a modal dialog (accent é)");
     ok(await page.locator('[role="dialog"]').count() > 0, "dialog stays open while using the keyboard");
@@ -55,7 +55,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   // arabic
   await seed("ar"); await page.goto(BASE + "/sales"); await page.waitForTimeout(800);
   await page.locator("input").first().click();
-  await page.locator('button[data-vk-ui][aria-label="Keyboard"]').click();
+  await page.locator('button[data-vk-ui][aria-label="Keyboard"], button[data-vk-ui][aria-label="لوحة المفاتيح"], button[data-vk-ui][aria-label="Clavier"]').click();
   ok(await page.locator("text=لوحة المفاتيح — عربي").isVisible(), "Arabic keyboard when app language is Arabic");
   await page.locator("div[data-vk-ui] button", { hasText: /^ب$/ }).click();
   ok((await page.locator("input").first().inputValue()) === "ب", "Arabic letter typed");

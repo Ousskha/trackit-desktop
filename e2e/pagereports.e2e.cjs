@@ -35,7 +35,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   ok(has("stS", "S1", "P-000001", "60.00", "26.00", "34.00", "SD-"), "supplier statement: 60 / paid 20 + return credit 6 = 26 / balance 34, return document listed");
   ok(has("perf", "X", "PA", "80.00", "20.00"), "performance: revenue 80 and profit 20 net of discount");
   console.log("CASH:", R.cash.slice(R.cash.indexOf("Payments & cash"))); ok(has("cash", "40.00", "35.00", "30.00", "10.00"), "cash summary: counter 30 + debt payment 10 in; purchase 20 + expense 15 out (payment not double counted)");
-  ok(has("mov", "stock_in", "P-000001"), "stock movements report lists the movement");
+  ok(has("mov", "Stock in", "P-000001"), "stock movements report lists the movement");
   ok(!R.movFilt.includes("stock_in"), "movements filtered by category");
   ok(has("stC", "Returns", "SD-", "S-000001") , "customer statement lists the return document");
   ok(has("sperf", "PA", "Sold", "Current stock"), "stock performance report (independent)");

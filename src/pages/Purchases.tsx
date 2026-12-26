@@ -143,7 +143,7 @@ export function NewPurchase() {
         const single = await db.purchases.get(editId);
         if (single) rows = [single];
       }
-      if (rows.length === 0) {
+      if (rows.length === 0 || rows.some((r) => r.voided)) {
         toast.error(t("editNotFound"));
         return;
       }

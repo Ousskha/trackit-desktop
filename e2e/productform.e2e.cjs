@@ -28,7 +28,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await page.locator("[role=option], [cmdk-item]").first().click().catch(() => {}); await page.waitForTimeout(200);
   await expectKept("category picker");
   // keyboard icon open/close
-  await name.click(); await page.locator('button[data-vk-ui][aria-label="Keyboard"]').click(); await page.waitForTimeout(300);
+  await name.click(); await page.locator('button[data-vk-ui][aria-label="Keyboard"], button[data-vk-ui][aria-label="لوحة المفاتيح"], button[data-vk-ui][aria-label="Clavier"]').click(); await page.waitForTimeout(300);
   await expectKept("on-screen keyboard open"); await page.keyboard.press("Escape").catch(() => {}); await page.waitForTimeout(300);
   await expectKept("on-screen keyboard closed");
   // expanded text editor open/cancel/apply

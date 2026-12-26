@@ -44,6 +44,18 @@ export interface PurchaseBatch {
   discount?: number;
   /** How the supplier was paid: cash, cheque, or bank transfer. */
   paymentMethod?: PaymentMethod;
+  /** Set when the invoice was cancelled. */
+  voided?: VoidInfo;
+}
+
+/** Cancellation record of an invoice. The invoice row stays (traceability) but all its amounts/quantities are zeroed. */
+export interface VoidInfo {
+  at: number;
+  byId?: number;
+  byName?: string;
+  reason: string;
+  /** Amounts exactly as they were before cancellation. */
+  original: Record<string, any>;
 }
 
 export type PaymentMethod = "cash" | "cheque" | "transfer";
@@ -69,6 +81,8 @@ export interface Sale {
   discount?: number;
   /** How the customer paid: cash, cheque, or bank transfer. */
   paymentMethod?: PaymentMethod;
+  /** Set when the invoice was cancelled. */
+  voided?: VoidInfo;
 }
 
 export interface SaleItem {
@@ -119,7 +133,7 @@ export interface Payment {
   /** How the debt was settled: cash, cheque, or bank transfer. */
   paymentMethod?: PaymentMethod;
   /** "return_credit" = a return applied against the debt (no cash moved). Default: a real payment. */
-  kind?: "payment" | "return_credit";
+  kind?: "payment" | "return_credit" | "void_refund";
   /** Stock document that produced this credit (e.g. SD-000001). */
   docNumber?: string;
 }

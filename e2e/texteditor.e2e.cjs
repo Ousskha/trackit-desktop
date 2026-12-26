@@ -20,7 +20,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
     const search = page.locator("input").first(); await search.click();
     const ed = page.getByTestId("text-editor-open"); await ed.waitFor({ timeout: 3000 }).catch(() => {});
     ok(await ed.isVisible(), `${tag} editor icon appears on a focused text field`);
-    ok(await page.locator('button[data-vk-ui][aria-label="Keyboard"]').isVisible(), `${tag} keyboard icon still present (separate tool)`);
+    ok(await page.locator('button[data-vk-ui][aria-label="Keyboard"], button[data-vk-ui][aria-label="لوحة المفاتيح"], button[data-vk-ui][aria-label="Clavier"]').isVisible(), `${tag} keyboard icon still present (separate tool)`);
     ok(await page.getByTestId("text-editor-area").count() === 0, `${tag} editor does not open by itself`);
     await ed.click();
     const area = page.getByTestId("text-editor-area"); await area.waitFor({ timeout: 3000 });

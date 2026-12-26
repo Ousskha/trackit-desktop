@@ -511,11 +511,11 @@ export function StockOperationDialog({
 
   // Original invoices a return can be linked to (recent first, bounded).
   const sales = useLiveQuery(
-    () => (open && type === "customer_return" ? db.sales.orderBy("date").reverse().limit(300).toArray() : Promise.resolve([])),
+    () => (open && type === "customer_return" ? db.sales.orderBy("date").reverse().limit(300).toArray().then((r) => r.filter((x) => !x.voided)) : Promise.resolve([])),
     [open, type],
   ) || [];
   const purchaseRows = useLiveQuery(
-    () => (open && type === "supplier_return" ? db.purchases.orderBy("date").reverse().limit(600).toArray() : Promise.resolve([])),
+    () => (open && type === "supplier_return" ? db.purchases.orderBy("date").reverse().limit(600).toArray().then((r) => r.filter((x) => !x.voided)) : Promise.resolve([])),
     [open, type],
   ) || [];
   const purchaseGroups = useMemo(() => {

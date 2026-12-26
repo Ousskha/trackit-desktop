@@ -180,7 +180,7 @@ export function NewSale() {
     editLoadedRef.current = true;
     (async () => {
       const sale = await db.sales.get(editId);
-      if (!sale) {
+      if (!sale || sale.voided) {
         toast.error(t("editNotFound"));
         return;
       }

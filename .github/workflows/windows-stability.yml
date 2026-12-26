@@ -98,6 +98,18 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-dnd.e2e.cjs
+      - name: Invoice cancellation (void)
+        if: always()
+        shell: bash
+        run: node e2e/void.e2e.cjs
+      - name: Reports localization (ar/fr/en)
+        if: always()
+        shell: bash
+        run: node e2e/reports-l10n.e2e.cjs
+      - name: App-wide localization audit
+        if: always()
+        shell: bash
+        run: node e2e/app-l10n.e2e.cjs
       - name: Text editor audit (all fields)
         if: always()
         shell: bash

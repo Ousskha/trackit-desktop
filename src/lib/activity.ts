@@ -25,6 +25,8 @@ export type ActivityAction =
   | "expense_delete"
   | "sale_edit"
   | "purchase_edit"
+  | "sale_void"
+  | "purchase_void"
   | "payment_edit"
   | "contact_add"
   | "contact_edit"
@@ -59,6 +61,8 @@ const ACTION_LABELS: Record<Lang, Record<string, string>> = {
     expense_delete: "حذف مصروف",
     sale_edit: "تعديل فاتورة بيع",
     purchase_edit: "تعديل فاتورة شراء",
+    sale_void: "إلغاء فاتورة بيع",
+    purchase_void: "إلغاء فاتورة شراء",
     payment_edit: "تعديل تسوية",
     contact_add: "إضافة جهة اتصال",
     contact_edit: "تعديل جهة اتصال",
@@ -92,6 +96,8 @@ const ACTION_LABELS: Record<Lang, Record<string, string>> = {
     expense_delete: "Suppression dépense",
     sale_edit: "Modification facture de vente",
     purchase_edit: "Modification facture d'achat",
+    sale_void: "Annulation facture de vente",
+    purchase_void: "Annulation facture d'achat",
     payment_edit: "Modification règlement",
     contact_add: "Ajout contact",
     contact_edit: "Modification contact",
@@ -125,6 +131,8 @@ const ACTION_LABELS: Record<Lang, Record<string, string>> = {
     expense_delete: "Delete expense",
     sale_edit: "Edit sales invoice",
     purchase_edit: "Edit purchase invoice",
+    sale_void: "Cancel sales invoice",
+    purchase_void: "Cancel purchase invoice",
     payment_edit: "Edit settlement",
     contact_add: "Contact added",
     contact_edit: "Contact edited",

@@ -1,3 +1,4 @@
+import { UI_LABELS } from "@/lib/ui-labels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Keyboard, Delete, ArrowBigUp, X, ChevronUp, ChevronDown, CornerDownLeft, Maximize2 } from "lucide-react";
@@ -213,8 +214,8 @@ export default function VirtualKeyboard() {
         type="button"
         tabIndex={-1}
         data-vk-ui
-        aria-label="Keyboard"
-        title="Keyboard / لوحة المفاتيح"
+        aria-label={UI_LABELS[lang as keyof typeof UI_LABELS]?.keyboard || "Keyboard"}
+        title={UI_LABELS[lang as keyof typeof UI_LABELS]?.keyboard || "Keyboard"}
         {...guard}
         onClick={toggle}
         style={{ position: "fixed", left: pos.x, top: pos.y, zIndex: 100000, pointerEvents: "auto" }}
@@ -227,7 +228,7 @@ export default function VirtualKeyboard() {
         tabIndex={-1}
         data-vk-ui
         data-testid="text-editor-open"
-        aria-label="Text editor"
+        aria-label={UI_LABELS[lang as keyof typeof UI_LABELS]?.textEditor || "Text editor"}
         title={lang === "ar" ? "محرر النص الموسع" : lang === "fr" ? "Éditeur de texte étendu" : "Expanded text editor"}
         {...guard}
         onClick={openEditor}
