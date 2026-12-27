@@ -98,6 +98,10 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-dnd.e2e.cjs
+      - name: Catalogue look (cover, fill, presets, PDF)
+        if: always()
+        shell: bash
+        run: node e2e/catalogue-look.e2e.cjs
       - name: Multiple catalogues, page breaks, footer
         if: always()
         shell: bash

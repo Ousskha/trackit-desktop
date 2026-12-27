@@ -21,15 +21,19 @@ export type CatalogueMeta = {
   dateLabel: string;
   totalProducts: number;
   totalCategories: number;
+  /** Product photos for the cover collage (selected products, spread over the sections). */
+  collage?: string[];
+  /** Page geometry (used to centre incomplete rows). */
+  geo?: Geo;
   style: ResolvedStyle;
   /** Preview only: adds drag handles / hide buttons / data attributes. Never set for PDF and print. */
   interactive?: boolean;
 };
 
 const TXT: Record<CatLang, Record<string, string>> = {
-  ar: { catalogue: "كتالوج المنتجات", products: "منتج", categories: "صنف", uncategorized: "منتجات أخرى", cont: "تابع", page: "صفحة", of: "من", noPrice: "—" },
-  fr: { catalogue: "Catalogue produits", products: "produits", categories: "catégories", uncategorized: "Autres produits", cont: "suite", page: "Page", of: "sur", noPrice: "—" },
-  en: { catalogue: "Product catalogue", products: "products", categories: "categories", uncategorized: "Other products", cont: "continued", page: "Page", of: "of", noPrice: "—" },
+  ar: { catalogue: "كتالوج المنتجات", products: "منتج", categories: "صنف", uncategorized: "منتجات أخرى", cont: "تابع", page: "صفحة", of: "من", noPrice: "—", stock: "المخزون", cost: "الشراء", sku: "المرجع", thanks: "شكرا لثقتكم", reach: "للطلب والاستفسار" },
+  fr: { catalogue: "Catalogue produits", products: "produits", categories: "catégories", uncategorized: "Autres produits", cont: "suite", page: "Page", of: "sur", noPrice: "—", stock: "Stock", cost: "Achat", sku: "Réf.", thanks: "Merci de votre confiance", reach: "Commandes & renseignements" },
+  en: { catalogue: "Product catalogue", products: "products", categories: "categories", uncategorized: "Other products", cont: "continued", page: "Page", of: "of", noPrice: "—", stock: "Stock", cost: "Cost", sku: "SKU", thanks: "Thank you for your trust", reach: "Orders & enquiries" },
 };
 const HIDE: Record<CatLang, string> = { ar: "إخفاء", fr: "Masquer", en: "Hide" };
 const LOCALE: Record<CatLang, string> = { ar: "ar-MA-u-nu-latn", fr: "fr-FR", en: "en-US" };
@@ -45,56 +49,70 @@ export const catLabel = (cat: string, lang: CatLang) => cat || TXT[lang].uncateg
 /** Page CSS, generated from the page geometry. Shared by preview, print and PDF (so they are identical). */
 export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
   const t = theme === "orange"
-    ? { ink: "#1f2430", muted: "#7a7f8c", line: "#f1dccb", accent: "#f26a1b", soft: "#fff4ec", deep: "#d9560a" }
-    : { ink: "#171b26", muted: "#7b7f8a", line: "#e6e1d8", accent: "#9a7b4f", soft: "#f6f3ee", deep: "#7d633d" };
+    ? { ink: "#1d2027", muted: "#6f7480", line: "#f3d9b8", accent: "#f28c1e", soft: "#fff4e4", deep: "#d9700b", light: "#f7a548" }
+    : { ink: "#171b26", muted: "#7b7f8a", line: "#e6e1d8", accent: "#9a7b4f", soft: "#f6f3ee", deep: "#7d633d", light: "#b89a6c" };
+  const W = g.w, H = g.h;
   return `
-.kt-doc{--ink:${t.ink};--muted:${t.muted};--line:${t.line};--accent:${t.accent};--soft:${t.soft};--deep:${t.deep};font-family:'Cairo','Tajawal','Segoe UI',sans-serif;color:var(--ink)}
+.kt-doc{--ink:${t.ink};--muted:${t.muted};--line:${t.line};--accent:${t.accent};--soft:${t.soft};--deep:${t.deep};--light:${t.light};font-family:'Cairo','Tajawal','Segoe UI',sans-serif;color:var(--ink)}
 .kt-doc *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.kt-page{position:relative;width:${g.w}mm;height:${g.h}mm;background:#fff;overflow:hidden;page-break-after:always;break-after:page}
+.kt-page{position:relative;width:${W}mm;height:${H}mm;background:#fff;overflow:hidden;page-break-after:always;break-after:page}
 .kt-page:last-child{page-break-after:auto;break-after:auto}
-.kt-page:before{content:"";position:absolute;top:0;left:0;right:0;height:2.2mm;background:var(--accent)}
+.kt-page:before{content:"";position:absolute;top:0;left:0;right:0;height:3mm;background:linear-gradient(90deg,var(--deep),var(--light))}
 .kt-cover:before{display:none}
-.kt-run{position:absolute;top:9mm;left:${g.marginX}mm;right:${g.marginX}mm;height:8mm;display:flex;justify-content:space-between;align-items:center;font-size:3mm;color:var(--muted)}
-.kt-run b{font-weight:800;color:var(--ink)}
-.kt-body{position:absolute;top:${g.top}mm;left:${g.marginX}mm;right:${g.marginX}mm;height:${g.contentH}mm}
-.kt-foot{position:absolute;bottom:8mm;left:${g.marginX}mm;right:${g.marginX}mm;height:7mm;display:flex;justify-content:space-between;align-items:center;font-size:3mm;color:var(--muted);border-top:.3mm solid var(--line)}
-.kt-foot .n{font-weight:800;color:var(--accent)}
-.kt-head{height:${g.headingH - 5}mm;margin-bottom:5mm;display:flex;align-items:center;gap:4mm;background:var(--soft);border-inline-start:1.6mm solid var(--accent);border-radius:1.6mm;padding:0 5mm}
-.kt-head .no{font-size:7mm;font-weight:800;line-height:1;color:var(--accent);min-width:10mm}
+.kt-run{position:absolute;top:8.5mm;left:${g.marginX}mm;right:${g.marginX}mm;height:8mm;display:flex;justify-content:space-between;align-items:center;font-size:3.2mm;color:var(--muted)}
+.kt-run b{font-weight:800;color:var(--deep);letter-spacing:.2mm}
+.kt-body{--rs:1;position:absolute;top:${g.top}mm;left:${g.marginX}mm;right:${g.marginX}mm;height:${g.contentH}mm;display:flex;flex-direction:column}
+.kt-foot{position:absolute;bottom:7mm;left:${g.marginX}mm;right:${g.marginX}mm;height:7mm;display:flex;justify-content:space-between;align-items:center;font-size:3.1mm;color:var(--muted);border-top:.4mm solid var(--line)}
+.kt-foot .n{font-weight:800;color:#fff;background:var(--accent);border-radius:3mm;padding:.4mm 3mm}
+.kt-head{flex:none;height:${g.headingH - 5}mm;margin-bottom:5mm;display:flex;align-items:center;gap:4mm;background:linear-gradient(100deg,var(--light),var(--deep));border-radius:2.2mm;padding:0 5mm;color:#fff;box-shadow:0 .6mm 1.6mm rgba(217,112,11,.25)}
+.kt-head .no{font-size:5.6mm;font-weight:800;line-height:1;min-width:11mm;height:11mm;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}
 .kt-head .tt{flex:1;min-width:0}
-.kt-head h2{margin:0;font-size:5.6mm;font-weight:800;line-height:1.4;max-height:12mm;overflow:hidden;word-break:break-word}
-.kt-head .ct{font-size:3mm;color:var(--muted);line-height:1.4}
-.kt-cont{height:${g.contH}mm;display:flex;align-items:center;gap:3mm;font-size:3.4mm;font-weight:700;color:var(--deep)}
-.kt-cont:before{content:"";width:8mm;height:.5mm;background:var(--accent)}
+.kt-head h2{margin:0;font-size:6mm;font-weight:800;line-height:1.35;max-height:12mm;overflow:hidden;word-break:break-word}
+.kt-head .ct{font-size:3.1mm;opacity:.92;line-height:1.3}
+.kt-cont{flex:none;height:${g.contH}mm;display:flex;align-items:center;gap:3mm;font-size:3.6mm;font-weight:800;color:var(--deep)}
+.kt-cont:before{content:"";width:8mm;height:.7mm;background:var(--accent);border-radius:1mm}
 .kt-cont i{font-style:normal;font-weight:400;color:var(--muted)}
-.kt-row{height:${g.rowH}mm;margin-bottom:${g.rowGap}mm;display:grid;grid-template-columns:repeat(${g.cols},1fr);gap:${g.gap}mm}
-.kt-card{display:flex;flex-direction:column;min-width:0;height:${g.rowH}mm;border:.3mm solid var(--line);border-radius:2.4mm;overflow:hidden;background:#fff}
-.kt-img{height:${g.imgH}mm;background:#fff;display:flex;align-items:center;justify-content:center;padding:1.5mm}
+.kt-row{flex:none;height:calc(${g.rowH}mm * var(--rs));margin-bottom:${g.rowGap}mm;display:grid;grid-template-columns:repeat(${g.cols},1fr);gap:${g.gap}mm}
+.kt-row.part{display:flex;justify-content:center}
+.kt-row.part .kt-card{flex:0 0 ${g.cardW}mm;width:${g.cardW}mm}
+.kt-card{display:flex;flex-direction:column;min-width:0;height:100%;border:.35mm solid var(--line);border-radius:2.6mm;overflow:hidden;background:#fff;box-shadow:0 .5mm 1.4mm rgba(0,0,0,.06)}
+.kt-img{flex:1 1 0;min-height:0;background:#fff;display:flex;align-items:center;justify-content:center;padding:1.5mm}
 .kt-img img{width:100%;height:100%;object-fit:contain;display:block}
 .kt-img.ph{background:var(--soft)}
 .kt-img.ph svg{width:30%;height:30%}
-.kt-name{padding:1.2mm 2mm 0;height:${g.nameH}mm;font-size:${g.nameFont}mm;font-weight:700;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;text-align:start}
-.kt-price{margin-top:auto;display:flex;align-items:baseline;gap:1.4mm;white-space:nowrap;overflow:hidden;padding:0 2mm;height:${g.priceH}mm;align-items:center;background:var(--soft);border-top:.3mm solid var(--line)}
-.kt-price b{font-size:${g.priceFont}mm;font-weight:800;color:var(--accent)}
+.kt-name{flex:none;padding:1.2mm 2.2mm 0;height:${g.nameH}mm;font-size:${g.nameFont}mm;font-weight:800;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;text-align:start}
+.kt-info{flex:none;height:${g.infoH}mm;padding:0 2.2mm;font-size:${g.smallFont}mm;line-height:1.45;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.kt-info b{color:var(--ink);font-weight:700}
+.kt-price{flex:none;display:flex;gap:1.4mm;white-space:nowrap;overflow:hidden;padding:0 2.2mm;height:${g.priceH}mm;align-items:center;background:var(--soft);border-top:.35mm solid var(--line)}
+.kt-price b{font-size:${g.priceFont}mm;font-weight:800;color:var(--deep)}
 .kt-price span{font-size:${g.smallFont}mm;color:var(--deep);font-weight:700}
 .kt-price em{font-style:normal;font-size:${g.smallFont}mm;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
-.kt-cover .blk{position:absolute;top:0;bottom:0;inset-inline-start:0;width:${Math.round(g.w * 0.07)}mm;background:var(--accent)}
-.kt-cover .blk2{position:absolute;bottom:0;inset-inline-end:0;width:${Math.round(g.w * 0.3)}mm;height:${Math.round(g.w * 0.3)}mm;background:var(--soft);border-top-left-radius:100%}
-.kt-cover .mid{position:absolute;top:${g.h * 0.24}mm;left:${g.w * 0.16}mm;right:${g.w * 0.12}mm;display:flex;flex-direction:column;align-items:center;text-align:center}
-.kt-cover .logo{height:${g.w * 0.2}mm;max-width:${g.w * 0.45}mm;display:flex;align-items:center;justify-content:center}
-.kt-cover .logo img{max-height:100%;max-width:100%;object-fit:contain}
-.kt-cover .wm{font-size:${g.w * 0.07}mm;font-weight:800;line-height:1.3;word-break:break-word;color:var(--accent)}
-.kt-cover .sep{width:24mm;height:1mm;background:var(--accent);margin:${g.h * 0.04}mm 0 ${g.h * 0.03}mm;border-radius:1mm}
-.kt-cover .ttl{font-size:${g.w * 0.042}mm;font-weight:800;line-height:1.35;word-break:break-word;color:var(--ink)}
-.kt-cover .sub{margin-top:5mm;font-size:${g.w * 0.02}mm;color:var(--muted);line-height:1.6}
-.kt-cover .meta{margin-top:6mm;font-size:${g.w * 0.0165}mm;color:var(--deep);font-weight:700}
-.kt-cover .ctc{position:absolute;bottom:18mm;left:${g.w * 0.16}mm;right:${g.w * 0.12}mm;text-align:center;font-size:3.3mm;color:var(--muted);line-height:1.7;border-top:.3mm solid var(--line);padding-top:4mm}
+.kt-end{flex:1 1 0;min-height:0;margin-top:${g.rowGap}mm;border-radius:3mm;background:linear-gradient(120deg,var(--deep),var(--light));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2mm;padding:4mm;overflow:hidden}
+.kt-end .a{font-size:6.4mm;font-weight:800}.kt-end .b{font-size:3.6mm;opacity:.92}.kt-end .c{font-size:4mm;font-weight:700;margin-top:1mm}
+/* cover */
+.kt-cover{background:#fff}
+.kt-cover .logo{position:absolute;top:0;left:0;width:${W}mm;height:${H * 0.37}mm;display:flex;align-items:flex-start;justify-content:flex-start}
+.kt-cover .logo img{width:100%;height:100%;object-fit:contain;object-position:left top}
+.kt-cover .wm{position:absolute;top:${H * 0.1}mm;left:${W * 0.07}mm;right:${W * 0.07}mm;font-size:${W * 0.13}mm;font-weight:800;line-height:1.1;color:var(--ink);letter-spacing:.4mm;text-shadow:.5mm .5mm 0 #ccc}
+.kt-cover .wm i{display:block;font-style:normal;font-size:${W * 0.03}mm;color:var(--deep);letter-spacing:.2mm;text-align:end;text-shadow:none;margin-top:2mm}
+.kt-cover .band{position:absolute;left:0;right:0;top:${H * 0.385}mm;height:${H * 0.15}mm;background:linear-gradient(100deg,var(--deep),var(--light));clip-path:polygon(0 0,100% 6%,100% 100%,0 94%);display:flex;flex-direction:column;justify-content:center;padding:0 ${W * 0.07}mm;color:#fff}
+.kt-cover .ttl{font-size:${W * 0.066}mm;font-weight:800;line-height:1.2;word-break:break-word}
+.kt-cover .sub{margin-top:2mm;font-size:${W * 0.027}mm;opacity:.95;line-height:1.4}
+.kt-cover .col{position:absolute;left:${W * 0.07}mm;right:${W * 0.07}mm;top:${H * 0.565}mm;height:${H * 0.30}mm;display:grid;gap:${W * 0.02}mm}
+.kt-cover .col div{background:#fff;border:.35mm solid var(--line);border-radius:3mm;box-shadow:0 .8mm 2.4mm rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;padding:1.5mm;overflow:hidden}
+.kt-cover .col img{width:100%;height:100%;object-fit:contain}
+.kt-cover .col.empty{background:var(--soft);border-radius:4mm}
+.kt-cover .bar{position:absolute;left:0;right:0;bottom:0;height:${H * 0.115}mm;background:linear-gradient(100deg,var(--deep),var(--light));color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2.2mm;padding:0 ${W * 0.05}mm}
+.kt-cover .bar .meta{font-size:${W * 0.017}mm;opacity:.92;font-weight:700;letter-spacing:.2mm}
+.kt-cover .bar .ct{display:flex;flex-wrap:wrap;justify-content:center;gap:2mm ${W * 0.035}mm;font-size:${W * 0.0215}mm;font-weight:700}
+.kt-cover .bar .ct span{display:inline-flex;align-items:center;gap:1.6mm}
+.kt-cover .bar svg{width:${W * 0.024}mm;height:${W * 0.024}mm;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 `;
 }
 
 const PLACEHOLDER = `<svg viewBox="0 0 48 48" fill="none" stroke="#b9b2a4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M24 5 41 14v20L24 43 7 34V14z"/><path d="M7 14l17 9 17-9M24 23v20"/></svg>`;
 
-function card(it: { id?: number | string; name: string; image?: string; unit?: string; price: number }, m: CatalogueMeta, key?: string) {
+function card(it: { id?: number | string; name: string; image?: string; unit?: string; price: number; stock?: number; cost?: number; sku?: string }, m: CatalogueMeta, key?: string) {
   const sh = m.style.show;
   const img = !sh.image ? "" : it.image
     ? `<div class="kt-img"><img src="${esc(it.image)}" alt=""></div>`
@@ -103,8 +121,14 @@ function card(it: { id?: number | string; name: string; image?: string; unit?: s
     ? `<b>${fmtPrice(it.price, m.lang)}</b><span>${esc(m.currency)}</span>${sh.unit && it.unit ? `<em>/ ${esc(it.unit)}</em>` : ""}`
     : `<b>${TXT[m.lang].noPrice}</b>`}</div>`;
   const name = sh.name ? `<div class="kt-name">${esc(it.name)}</div>` : "";
-  if (m.interactive) return `<div class="kt-card kt-dnd" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${price}<button type="button" class="kt-x" data-act="hide" aria-label="${esc(HIDE[m.lang])}" title="${esc(HIDE[m.lang])}">✕</button></div>`;
-  return `<div class="kt-card">${img}${name}${price}</div>`;
+  const T = TXT[m.lang];
+  const info = [
+    sh.sku && it.sku ? `${T.sku} <b>${esc(it.sku)}</b>` : sh.sku ? "&nbsp;" : "",
+    sh.qty ? `${T.stock} <b>${typeof it.stock === "number" ? `<bdi dir="ltr">${it.stock.toLocaleString(LOCALE[m.lang])}</bdi>${sh.unit && it.unit ? " " + esc(it.unit) : ""}` : "—"}</b>` : "",
+    sh.cost ? `${T.cost} <b>${typeof it.cost === "number" ? `<bdi dir="ltr">${fmtPrice(it.cost, m.lang)}</bdi> ${esc(m.currency)}` : "—"}</b>` : "",
+  ].filter(Boolean).map((x) => `<div class="kt-info" style="height:auto;white-space:nowrap">${x}</div>`).join("");
+  if (m.interactive) return `<div class="kt-card kt-dnd" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${info}${price}<button type="button" class="kt-x" data-act="hide" aria-label="${esc(HIDE[m.lang])}" title="${esc(HIDE[m.lang])}">✕</button></div>`;
+  return `<div class="kt-card">${img}${name}${info}${price}</div>`;
 }
 
 function block(b: PageBlock, m: CatalogueMeta) {
@@ -114,22 +138,38 @@ function block(b: PageBlock, m: CatalogueMeta) {
     return `<div class="kt-head${m.interactive ? " kt-dnd-h" : ""}"${m.interactive ? ` data-sec="${esc(b.key ?? "")}"` : ""}><div class="no">${no}</div><div class="tt"><h2>${esc(catLabel(b.category, m.lang))}</h2><div class="ct">${b.count} ${t.products}</div></div><div class="rule"></div></div>`;
   }
   if (b.kind === "continued") return `<div class="kt-cont">${esc(catLabel(b.category, m.lang))} <i>— ${t.cont}</i></div>`;
-  return `<div class="kt-row">${b.items.map((i) => card(i, m, b.key)).join("")}</div>`;
+  const part = b.items.length < (m.geo?.cols ?? b.items.length);
+  return `<div class="kt-row${part ? " part" : ""}">${b.items.map((i) => card(i, m, b.key)).join("")}</div>`;
 }
+
+const ICON = {
+  phone: '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>',
+  mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+};
 
 function cover(m: CatalogueMeta) {
   const t = TXT[m.lang];
   const mark = m.logo
     ? `<div class="logo"><img src="${esc(m.logo)}" alt=""></div>`
     : `<div class="wm">${esc(m.companyName)}</div>`;
-  const ctc = [m.address, m.phone, m.email].filter(Boolean).map(esc).join(" &nbsp;·&nbsp; ");
   const title = (m.style.title || "").trim() || t.catalogue;
   const sub = (m.style.subtitle || "").trim();
-  return `<section class="kt-page kt-cover"><div class="blk"></div><div class="blk2"></div>
-  <div class="mid">${mark}${m.logo ? `<div style="margin-top:6mm;font-size:5.5mm;font-weight:800">${esc(m.companyName)}</div>` : ""}
-  <div class="sep"></div><div class="ttl">${esc(title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}
-  <div class="meta">${esc(m.dateLabel)} &nbsp;·&nbsp; ${m.totalProducts} ${t.products} &nbsp;·&nbsp; ${m.totalCategories} ${t.categories}</div></div>
-  ${ctc ? `<div class="ctc">${ctc}</div>` : ""}</section>`;
+  const imgs = (m.collage || []).slice(0, 8);
+  const cols = imgs.length >= 7 ? 4 : imgs.length >= 5 ? 3 : Math.max(1, imgs.length);
+  const rows = Math.ceil(imgs.length / cols) || 1;
+  const collage = imgs.length
+    ? `<div class="col" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${imgs.map((i) => `<div><img src="${esc(i)}" alt=""></div>`).join("")}</div>`
+    : `<div class="col empty"></div>`;
+  const ct = [
+    m.phone ? `<span>${ICON.phone}<bdi dir="ltr">${esc(m.phone)}</bdi></span>` : "",
+    m.email ? `<span>${ICON.mail}<bdi dir="ltr">${esc(m.email)}</bdi></span>` : "",
+    m.address ? `<span>${ICON.pin}${esc(m.address)}</span>` : "",
+  ].filter(Boolean).join("");
+  return `<section class="kt-page kt-cover">${mark}
+  <div class="band"><div class="ttl">${esc(title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
+  ${collage}
+  <div class="bar">${ct ? `<div class="ct">${ct}</div>` : ""}<div class="meta">${esc(m.dateLabel)} &nbsp;·&nbsp; ${m.totalProducts} ${t.products} &nbsp;·&nbsp; ${m.totalCategories} ${t.categories}</div></div></section>`;
 }
 
 /** The full document body (cover + product pages), one `.kt-page` each. */
@@ -139,9 +179,13 @@ export function renderPages(pages: CataloguePage[], m: CatalogueMeta): string[] 
   const total = pages.length + (withCover ? 1 : 0);
   const out = withCover ? [cover(m)] : [];
   const runTitle = (m.style.title || "").trim() || t.catalogue;
+  const ctc = [m.phone, m.email, m.address].filter(Boolean).map(esc).join(" &nbsp;·&nbsp; ");
   pages.forEach((p, i) => {
+    // the last page is closed with a branded panel when it would otherwise end half empty (never in the interactive preview)
+    const end = i === pages.length - 1 && p.fill < 0.88
+      ? `<div class="kt-end"><div class="a">${esc(t.thanks)}</div><div class="b">${esc(t.reach)}</div>${ctc ? `<div class="c">${ctc}</div>` : ""}<div class="b">${esc(m.companyName)}</div></div>` : "";
     out.push(`<section class="kt-page"><div class="kt-run"><b>${esc(m.companyName)}</b><span>${esc(runTitle)}</span></div>
-    <div class="kt-body">${p.blocks.map((b) => block(b, m)).join("")}</div>
+    <div class="kt-body" style="--rs:${p.scale.toFixed(4)}">${p.blocks.map((b) => block(b, m)).join("")}${end}</div>
     <div class="kt-foot"><span>${esc((m.style.footer || "").trim() || m.companyName)}</span><span class="n"><bdi dir="ltr">${i + (withCover ? 2 : 1)} / ${total}</bdi></span></div></section>`);
   });
   return out;

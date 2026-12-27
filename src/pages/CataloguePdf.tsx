@@ -20,11 +20,25 @@ import { cn } from "@/lib/utils";
 
 const mmPx = (mm: number) => (mm * 96) / 25.4;
 
+const PX = {
+  ar: { qty: "الكمية في المخزون", cost: "سعر الشراء (داخلي)", sku: "المرجع", preset: "قوالب جاهزة", pCustomer: "قائمة أسعار للزبناء", pMin: "صورة + اسم فقط", pInternal: "داخلي (كل المعلومات)", costWarn: "تنبيه: سعر الشراء سري — لا ترسل هذا الكتالوج للزبناء." },
+  fr: { qty: "Quantité en stock", cost: "Prix d'achat (interne)", sku: "Référence", preset: "Modèles prêts", pCustomer: "Liste de prix clients", pMin: "Photo + nom seulement", pInternal: "Interne (tout)", costWarn: "Attention : le prix d'achat est confidentiel — ne pas envoyer ce catalogue aux clients." },
+  en: { qty: "Stock quantity", cost: "Purchase price (internal)", sku: "SKU / reference", preset: "Quick presets", pCustomer: "Customer price list", pMin: "Photo + name only", pInternal: "Internal (everything)", costWarn: "Warning: purchase prices are confidential — do not send this catalogue to customers." },
+} as const;
+
 const DX = {
   ar: { design: "التصميم والتخطيط", title: "عنوان الكتالوج", subtitle: "عنوان فرعي", format: "حجم الصفحة", orient: "الاتجاه", portrait: "عمودي", landscape: "أفقي", cols: "منتجات في السطر", image: "حجم الصورة", text: "حجم النص", spacing: "التباعد", s: "صغير", m: "متوسط", l: "كبير", compact: "مضغوط", normal: "عادي", airy: "واسع", theme: "السمة", orange: "أبيض وبرتقالي", classic: "كلاسيكي", cover: "صفحة الغلاف", dndHint: "اضغط مطولاً على بطاقة منتج (أو اسحبها بالماوس) ثم أفلتها في المكان المطلوب. اسحب عنوان القسم لتغيير ترتيب الأقسام. زر ✕ يخفي المنتج من الكتالوج دون حذفه.", hidden: "منتجات مخفية", showAll: "إظهار الكل", show: "المعلومات المعروضة", image_: "الصورة", name: "الاسم", price: "الثمن", unit: "الوحدة" },
   fr: { design: "Design et mise en page", title: "Titre du catalogue", subtitle: "Sous-titre", format: "Format de page", orient: "Orientation", portrait: "Portrait", landscape: "Paysage", cols: "Produits par ligne", image: "Taille de l'image", text: "Taille du texte", spacing: "Espacement", s: "Petit", m: "Moyen", l: "Grand", compact: "Compact", normal: "Normal", airy: "Aéré", theme: "Thème", orange: "Blanc et orange", classic: "Classique", cover: "Page de couverture", dndHint: "Maintenez une carte produit (ou glissez-la à la souris) puis déposez-la où vous voulez. Glissez le titre d'une section pour la déplacer. Le bouton ✕ masque le produit du catalogue sans le supprimer.", hidden: "Produits masqués", showAll: "Tout afficher", show: "Informations affichées", image_: "Image", name: "Nom", price: "Prix", unit: "Unité" },
   en: { design: "Design & layout", title: "Catalogue title", subtitle: "Subtitle", format: "Page format", orient: "Orientation", portrait: "Portrait", landscape: "Landscape", cols: "Products per row", image: "Image size", text: "Text size", spacing: "Spacing", s: "Small", m: "Medium", l: "Large", compact: "Compact", normal: "Normal", airy: "Airy", theme: "Theme", orange: "White & orange", classic: "Classic", cover: "Cover page", dndHint: "Press and hold a product card (or drag it with the mouse), then drop it where you want. Drag a section title to move the whole section. The ✕ button hides a product from the catalogue without deleting it.", hidden: "Hidden products", showAll: "Show all", show: "Displayed information", image_: "Image", name: "Name", price: "Price", unit: "Unit" },
 } as const;
+
+/** Up to 8 product photos for the cover, taken round-robin so every section is represented. */
+function coverCollage(sections: { items: { image?: string }[] }[]): string[] {
+  const out: string[] = [];
+  for (let round = 0; out.length < 8 && round < 8; round++)
+    for (const s of sections) { const im = s.items.filter((i) => i.image)[round]?.image; if (im && !out.includes(im)) out.push(im); if (out.length >= 8) break; }
+  return out;
+}
 
 /** "د.م." / "DH": an Arabic symbol never appears on a French/English catalogue. */
 function currencyFor(raw: string | undefined, lang: CatLang) {
@@ -297,6 +311,7 @@ export default function CataloguePdf() {
   const geo = useMemo(() => geometry(style), [style]);
   const setStyle = (patch: Partial<CatalogueStyle>) => setLayout({ ...layout, style: { ...(layout.style || {}), ...patch } });
   const dx = DX[(uiLang as "ar" | "fr" | "en")] || DX.en;
+  const px = PX[(uiLang as "ar" | "fr" | "en")] || PX.en;
   const meta: CatalogueMeta = useMemo(() => ({
     lang: docLang, style,
     companyName: (settings?.companyName || "").trim() || "Trackit",
@@ -306,7 +321,9 @@ export default function CataloguePdf() {
     dateLabel: new Date().toLocaleDateString(docLang === "ar" ? "ar-MA-u-nu-latn" : docLang === "fr" ? "fr-FR" : "en-GB", { month: "long", year: "numeric" }),
     totalProducts: sections.reduce((n, s) => n + s.items.length, 0),
     totalCategories: sections.length,
-  }), [docLang, settings, sections, style]);
+    collage: coverCollage(sections),
+    geo,
+  }), [docLang, settings, sections, style, geo]);
   const pages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo, layout.breakBefore), meta) : []), [sections, meta, geo, layout.breakBefore]);
   // Preview = the very same pages plus drag handles / hide buttons (never part of the PDF or print output).
   const previewPages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo, layout.breakBefore), { ...meta, interactive: true }) : []), [sections, meta, geo, layout.breakBefore]);
@@ -470,9 +487,14 @@ export default function CataloguePdf() {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-testid="cat-show">
           <span className="text-muted-foreground">{dx.show}</span>
-          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit]] as const).map(([k, label]) => (
+          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", PX.qty], ["cost", PX.cost], ["sku", PX.sku]] as const).map(([k, label]) => (
             <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k]} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
           ))}
+          <span className="inline-flex items-center gap-2 flex-wrap" data-testid="cat-presets"><span className="text-muted-foreground">{px.preset}</span>
+            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-customer" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false } })}>{px.pCustomer}</Button>
+            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-min" onClick={() => setStyle({ show: { image: true, name: true, price: false, unit: false, qty: false, cost: false, sku: false } })}>{px.pMin}</Button>
+            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-internal" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: true, cost: true, sku: true } })}>{px.pInternal}</Button></span>
+          {style.show.cost && <span className="basis-full text-xs text-destructive" data-testid="cat-cost-warn">{px.costWarn}</span>}
           <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid="cat-cover" checked={style.cover} onChange={(e) => setStyle({ cover: e.target.checked })} />{dx.cover}</label>
         </div>
       </div>
