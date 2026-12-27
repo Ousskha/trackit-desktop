@@ -203,12 +203,12 @@ export type CatalogueStyle = {
   cover?: boolean;
   /** Optional footer text printed on every product page (defaults to the company name). */
   footer?: string;
-  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean };
+  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean };
 };
 
 export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
   title: "", subtitle: "", footer: "", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
-  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false },
+  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true },
 };
 
 export const resolveStyle = (s: CatalogueStyle = {}) => ({
@@ -237,7 +237,7 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   const top = 24, bottom = 22;
   const sp = { compact: 0.7, normal: 1, airy: 1.4 }[st.spacing];
   const ts = { s: 0.85, m: 1, l: 1.2 }[st.textSize];
-  const ir = { s: 0.62, m: 0.85, l: 1.1 }[st.imageSize];
+  const ir = { s: 0.72, m: 0.98, l: 1.2 }[st.imageSize];
   const gap = 5 * sp, rowGap = 6 * sp;
   const cardW = (w - 2 * marginX - gap * (st.cols - 1)) / st.cols;
   const nameFont = Math.min(5.6, Math.max(2.6, cardW * 0.072 * ts));
@@ -245,7 +245,7 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   const smallFont = Math.max(2.2, nameFont * 0.8);
   const imgH = st.show.image ? cardW * ir : 0;
   const nameH = st.show.name ? nameFont * 1.5 * 2 + 1.5 : 0;
-  const priceH = st.show.price ? priceFont * 1.5 + 2.6 : 0;
+  const priceH = st.show.price ? priceFont * 1.5 + 0.6 : 0;
   const infoLines = (st.show.qty ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0);
   const infoH = infoLines ? infoLines * smallFont * 1.45 + 1.2 : 0;
   const rowH = imgH + nameH + infoH + priceH + (st.show.image ? 2 : 0) + 1;

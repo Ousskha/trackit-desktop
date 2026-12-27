@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils";
 const mmPx = (mm: number) => (mm * 96) / 25.4;
 
 const PX = {
-  ar: { qty: "الكمية في المخزون", cost: "سعر الشراء (داخلي)", sku: "المرجع", preset: "قوالب جاهزة", pCustomer: "قائمة أسعار للزبناء", pMin: "صورة + اسم فقط", pInternal: "داخلي (كل المعلومات)", costWarn: "تنبيه: سعر الشراء سري — لا ترسل هذا الكتالوج للزبناء." },
-  fr: { qty: "Quantité en stock", cost: "Prix d'achat (interne)", sku: "Référence", preset: "Modèles prêts", pCustomer: "Liste de prix clients", pMin: "Photo + nom seulement", pInternal: "Interne (tout)", costWarn: "Attention : le prix d'achat est confidentiel — ne pas envoyer ce catalogue aux clients." },
-  en: { qty: "Stock quantity", cost: "Purchase price (internal)", sku: "SKU / reference", preset: "Quick presets", pCustomer: "Customer price list", pMin: "Photo + name only", pInternal: "Internal (everything)", costWarn: "Warning: purchase prices are confidential — do not send this catalogue to customers." },
+  ar: { id: "رقم المنتج", qty: "الكمية في المخزون", cost: "سعر الشراء (داخلي)", sku: "المرجع", preset: "قوالب جاهزة", pCustomer: "قائمة أسعار للزبناء", pMin: "صورة + اسم فقط", pInternal: "داخلي (كل المعلومات)", costWarn: "تنبيه: سعر الشراء سري — لا ترسل هذا الكتالوج للزبناء." },
+  fr: { id: "N° produit", qty: "Quantité en stock", cost: "Prix d'achat (interne)", sku: "Référence", preset: "Modèles prêts", pCustomer: "Liste de prix clients", pMin: "Photo + nom seulement", pInternal: "Interne (tout)", costWarn: "Attention : le prix d'achat est confidentiel — ne pas envoyer ce catalogue aux clients." },
+  en: { id: "Product no.", qty: "Stock quantity", cost: "Purchase price (internal)", sku: "SKU / reference", preset: "Quick presets", pCustomer: "Customer price list", pMin: "Photo + name only", pInternal: "Internal (everything)", costWarn: "Warning: purchase prices are confidential — do not send this catalogue to customers." },
 } as const;
 
 const DX = {
@@ -43,7 +43,7 @@ function coverCollage(sections: { items: { image?: string }[] }[]): string[] {
 /** "د.م." / "DH": an Arabic symbol never appears on a French/English catalogue. */
 function currencyFor(raw: string | undefined, lang: CatLang) {
   const c = (raw || "").trim();
-  if (lang === "ar") return c || "د.م.";
+  if (lang === "ar") return !c || /^(dh|mad)\.?$/i.test(c) ? "د.م." : c;
   return !c || /[\u0600-\u06FF]/.test(c) ? "DH" : c;
 }
 
@@ -487,13 +487,13 @@ export default function CataloguePdf() {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-testid="cat-show">
           <span className="text-muted-foreground">{dx.show}</span>
-          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", PX.qty], ["cost", PX.cost], ["sku", PX.sku]] as const).map(([k, label]) => (
-            <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k]} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
+          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id]] as const).map(([k, label]) => (
+            <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k] ?? k === "id"} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
           ))}
           <span className="inline-flex items-center gap-2 flex-wrap" data-testid="cat-presets"><span className="text-muted-foreground">{px.preset}</span>
-            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-customer" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false } })}>{px.pCustomer}</Button>
-            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-min" onClick={() => setStyle({ show: { image: true, name: true, price: false, unit: false, qty: false, cost: false, sku: false } })}>{px.pMin}</Button>
-            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-internal" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: true, cost: true, sku: true } })}>{px.pInternal}</Button></span>
+            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-customer" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true } })}>{px.pCustomer}</Button>
+            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-min" onClick={() => setStyle({ show: { image: true, name: true, price: false, unit: false, qty: false, cost: false, sku: false, id: false } })}>{px.pMin}</Button>
+            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-internal" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: true, cost: true, sku: true, id: true } })}>{px.pInternal}</Button></span>
           {style.show.cost && <span className="basis-full text-xs text-destructive" data-testid="cat-cost-warn">{px.costWarn}</span>}
           <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid="cat-cover" checked={style.cover} onChange={(e) => setStyle({ cover: e.target.checked })} />{dx.cover}</label>
         </div>

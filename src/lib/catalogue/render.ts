@@ -75,18 +75,18 @@ export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
 .kt-row{flex:none;height:calc(${g.rowH}mm * var(--rs));margin-bottom:${g.rowGap}mm;display:grid;grid-template-columns:repeat(${g.cols},1fr);gap:${g.gap}mm}
 .kt-row.part{display:flex;justify-content:center}
 .kt-row.part .kt-card{flex:0 0 ${g.cardW}mm;width:${g.cardW}mm}
-.kt-card{display:flex;flex-direction:column;min-width:0;height:100%;border:.35mm solid var(--line);border-radius:2.6mm;overflow:hidden;background:#fff;box-shadow:0 .5mm 1.4mm rgba(0,0,0,.06)}
-.kt-img{flex:1 1 0;min-height:0;background:#fff;display:flex;align-items:center;justify-content:center;padding:1.5mm}
+.kt-card{position:relative;display:flex;flex-direction:column;min-width:0;height:100%;border:.35mm solid var(--line);border-radius:3mm;overflow:hidden;background:var(--soft);padding:1.6mm 1.6mm 1.4mm;box-shadow:0 .5mm 1.4mm rgba(0,0,0,.06)}
+.kt-img{position:relative;flex:1 1 0;min-height:0;background:#fff;border-radius:2.2mm;display:flex;align-items:center;justify-content:center;padding:1.2mm}
 .kt-img img{width:100%;height:100%;object-fit:contain;display:block}
-.kt-img.ph{background:var(--soft)}
 .kt-img.ph svg{width:30%;height:30%}
-.kt-name{flex:none;padding:1.2mm 2.2mm 0;height:${g.nameH}mm;font-size:${g.nameFont}mm;font-weight:800;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;text-align:start}
-.kt-info{flex:none;height:${g.infoH}mm;padding:0 2.2mm;font-size:${g.smallFont}mm;line-height:1.45;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.kt-info b{color:var(--ink);font-weight:700}
-.kt-price{flex:none;display:flex;gap:1.4mm;white-space:nowrap;overflow:hidden;padding:0 2.2mm;height:${g.priceH}mm;align-items:center;background:var(--soft);border-top:.35mm solid var(--line)}
+.kt-id{position:absolute;top:1.4mm;inset-inline-start:1.4mm;min-width:6mm;height:5mm;padding:0 1.6mm;border-radius:1.4mm;background:#fff;border:.3mm solid var(--line);font-size:${g.smallFont}mm;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;line-height:1}
+.kt-name{flex:none;padding:1.4mm 1mm 0;height:${g.nameH}mm;font-size:${g.nameFont}mm;font-weight:700;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;text-align:start}
+.kt-price{flex:none;display:flex;align-items:baseline;gap:1.2mm;white-space:nowrap;overflow:hidden;padding:0 1mm;height:${g.priceH}mm}
 .kt-price b{font-size:${g.priceFont}mm;font-weight:800;color:var(--deep)}
-.kt-price span{font-size:${g.smallFont}mm;color:var(--deep);font-weight:700}
+.kt-price span{font-size:${g.priceFont * 0.7}mm;color:var(--deep);font-weight:700}
 .kt-price em{font-style:normal;font-size:${g.smallFont}mm;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.kt-info{flex:none;padding:0 1mm;font-size:${g.smallFont}mm;line-height:1.45;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.kt-info b{color:var(--ink);font-weight:700}
 .kt-end{flex:1 1 0;min-height:0;margin-top:${g.rowGap}mm;border-radius:3mm;background:linear-gradient(120deg,var(--deep),var(--light));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2mm;padding:4mm;overflow:hidden}
 .kt-end .a{font-size:6.4mm;font-weight:800}.kt-end .b{font-size:3.6mm;opacity:.92}.kt-end .c{font-size:4mm;font-weight:700;margin-top:1mm}
 /* cover */
@@ -114,9 +114,10 @@ const PLACEHOLDER = `<svg viewBox="0 0 48 48" fill="none" stroke="#b9b2a4" strok
 
 function card(it: { id?: number | string; name: string; image?: string; unit?: string; price: number; stock?: number; cost?: number; sku?: string }, m: CatalogueMeta, key?: string) {
   const sh = m.style.show;
+  const idChip = sh.id !== false && it.id !== undefined && it.id !== "" ? `<span class="kt-id"><bdi dir="ltr">${esc(it.id)}</bdi></span>` : "";
   const img = !sh.image ? "" : it.image
-    ? `<div class="kt-img"><img src="${esc(it.image)}" alt=""></div>`
-    : `<div class="kt-img ph">${PLACEHOLDER}</div>`;
+    ? `<div class="kt-img">${idChip}<img src="${esc(it.image)}" alt=""></div>`
+    : `<div class="kt-img ph">${idChip}${PLACEHOLDER}</div>`;
   const price = !sh.price ? "" : `<div class="kt-price">${it.price
     ? `<b>${fmtPrice(it.price, m.lang)}</b><span>${esc(m.currency)}</span>${sh.unit && it.unit ? `<em>/ ${esc(it.unit)}</em>` : ""}`
     : `<b>${TXT[m.lang].noPrice}</b>`}</div>`;
@@ -126,9 +127,9 @@ function card(it: { id?: number | string; name: string; image?: string; unit?: s
     sh.sku && it.sku ? `${T.sku} <b>${esc(it.sku)}</b>` : sh.sku ? "&nbsp;" : "",
     sh.qty ? `${T.stock} <b>${typeof it.stock === "number" ? `<bdi dir="ltr">${it.stock.toLocaleString(LOCALE[m.lang])}</bdi>${sh.unit && it.unit ? " " + esc(it.unit) : ""}` : "—"}</b>` : "",
     sh.cost ? `${T.cost} <b>${typeof it.cost === "number" ? `<bdi dir="ltr">${fmtPrice(it.cost, m.lang)}</bdi> ${esc(m.currency)}` : "—"}</b>` : "",
-  ].filter(Boolean).map((x) => `<div class="kt-info" style="height:auto;white-space:nowrap">${x}</div>`).join("");
-  if (m.interactive) return `<div class="kt-card kt-dnd" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${info}${price}<button type="button" class="kt-x" data-act="hide" aria-label="${esc(HIDE[m.lang])}" title="${esc(HIDE[m.lang])}">✕</button></div>`;
-  return `<div class="kt-card">${img}${name}${info}${price}</div>`;
+  ].filter(Boolean).map((x) => `<div class="kt-info">${x}</div>`).join("");
+  if (m.interactive) return `<div class="kt-card kt-dnd" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${price}${info}<button type="button" class="kt-x" data-act="hide" aria-label="${esc(HIDE[m.lang])}" title="${esc(HIDE[m.lang])}">✕</button></div>`;
+  return `<div class="kt-card">${img}${name}${price}${info}</div>`;
 }
 
 function block(b: PageBlock, m: CatalogueMeta) {
