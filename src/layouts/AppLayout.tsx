@@ -45,7 +45,7 @@ import type { Feature } from "@/lib/license/core";
 
 const PATH_FEATURE: [string, Feature][] = [
   ["/sales", "sales"], ["/history", "sales"], ["/purchases", "purchases"], ["/stock", "stock"],
-  ["/catalogue-pdf", "catalog"], ["/catalog", "catalog"], ["/products", "catalog"], ["/categories", "catalog"], ["/customers", "customers"],
+  ["/catalogue-pdf", "catalog"], ["/product-report", "catalog"], ["/catalog", "catalog"], ["/products", "catalog"], ["/categories", "catalog"], ["/customers", "customers"],
   ["/suppliers", "suppliers"], ["/debts", "debts"], ["/expenses", "expenses"], ["/profits", "profits"],
   ["/activity", "users"],
 ];
@@ -74,6 +74,7 @@ const NAV_GROUPS: { titleKey: import("@/lib/i18n").UiKey; items: NavItemDef[] }[
     items: [
       { to: "/catalog", icon: Boxes, labelKey: "navCatalog" },
       { to: "/catalogue-pdf", icon: BookOpen, labelKey: "navCataloguePdf", perm: "sales" },
+      { to: "/product-report", icon: BookOpen, labelKey: "navProductReport", perm: "sales" },
       { to: "/stock", icon: Warehouse, labelKey: "stock", perm: "stock" },
     ],
   },

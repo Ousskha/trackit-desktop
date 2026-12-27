@@ -106,6 +106,10 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-pages.e2e.cjs
+      - name: Product report (selection, filters, display, presets, PDF)
+        if: always()
+        shell: bash
+        run: node e2e/product-report.e2e.cjs
       - name: Multiple catalogues, page breaks, footer
         if: always()
         shell: bash

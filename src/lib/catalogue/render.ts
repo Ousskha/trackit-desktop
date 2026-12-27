@@ -33,9 +33,9 @@ export type CatalogueMeta = {
 };
 
 const TXT: Record<CatLang, Record<string, string>> = {
-  ar: { catalogue: "كتالوج المنتجات", products: "منتج", categories: "صنف", uncategorized: "منتجات أخرى", cont: "تابع", page: "صفحة", of: "من", noPrice: "—", stock: "المخزون", cost: "الشراء", sku: "المرجع", thanks: "شكرا لثقتكم", reach: "للطلب والاستفسار" },
-  fr: { catalogue: "Catalogue produits", products: "produits", categories: "catégories", uncategorized: "Autres produits", cont: "suite", page: "Page", of: "sur", noPrice: "—", stock: "Stock", cost: "Achat", sku: "Réf.", thanks: "Merci de votre confiance", reach: "Commandes & renseignements" },
-  en: { catalogue: "Product catalogue", products: "products", categories: "categories", uncategorized: "Other products", cont: "continued", page: "Page", of: "of", noPrice: "—", stock: "Stock", cost: "Cost", sku: "SKU", thanks: "Thank you for your trust", reach: "Orders & enquiries" },
+  ar: { catalogue: "كتالوج المنتجات", products: "منتج", categories: "صنف", uncategorized: "منتجات أخرى", cont: "تابع", page: "صفحة", of: "من", noPrice: "—", stock: "المخزون", cost: "الشراء", cat: "الصنف", sku: "المرجع", thanks: "شكرا لثقتكم", reach: "للطلب والاستفسار" },
+  fr: { catalogue: "Catalogue produits", products: "produits", categories: "catégories", uncategorized: "Autres produits", cont: "suite", page: "Page", of: "sur", noPrice: "—", stock: "Stock", cost: "Achat", cat: "Catégorie", sku: "Réf.", thanks: "Merci de votre confiance", reach: "Commandes & renseignements" },
+  en: { catalogue: "Product catalogue", products: "products", categories: "categories", uncategorized: "Other products", cont: "continued", page: "Page", of: "of", noPrice: "—", stock: "Stock", cost: "Cost", cat: "Category", sku: "SKU", thanks: "Thank you for your trust", reach: "Orders & enquiries" },
 };
 const HIDE: Record<CatLang, string> = { ar: "إخفاء", fr: "Masquer", en: "Hide" };
 const LOCALE: Record<CatLang, string> = { ar: "ar-MA-u-nu-latn", fr: "fr-FR", en: "en-US" };
@@ -120,7 +120,7 @@ export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
 
 const PLACEHOLDER = `<svg viewBox="0 0 48 48" fill="none" stroke="#b9b2a4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M24 5 41 14v20L24 43 7 34V14z"/><path d="M7 14l17 9 17-9M24 23v20"/></svg>`;
 
-function card(it: { id?: number | string; name: string; image?: string; unit?: string; price: number; stock?: number; cost?: number; sku?: string }, m: CatalogueMeta, key?: string) {
+function card(it: { id?: number | string; name: string; image?: string; unit?: string; price: number; stock?: number; cost?: number; sku?: string; category?: string }, m: CatalogueMeta, key?: string) {
   const sh = m.style.show;
   const idChip = sh.id !== false && it.id !== undefined && it.id !== "" ? `<span class="kt-id"><bdi dir="ltr">${esc(it.id)}</bdi></span>` : "";
   const img = !sh.image ? "" : it.image
@@ -142,6 +142,7 @@ function card(it: { id?: number | string; name: string; image?: string; unit?: s
   const T = TXT[m.lang];
   const info = [
     sh.sku && it.sku ? `${T.sku} <b>${esc(it.sku)}</b>` : sh.sku ? "&nbsp;" : "",
+    sh.cat ? `${T.cat} <b>${it.category ? esc(catLabel(it.category, m.lang)) : "—"}</b>` : "",
     sh.qty ? `${T.stock} <b>${typeof it.stock === "number" ? `<bdi dir="ltr">${it.stock.toLocaleString(LOCALE[m.lang])}</bdi>${sh.unit && it.unit ? " " + esc(it.unit) : ""}` : "—"}</b>` : "",
     sh.cost ? `${T.cost} <b>${typeof it.cost === "number" ? `<bdi dir="ltr">${fmtPrice(it.cost, m.lang)}</bdi> ${esc(m.currency)}` : "—"}</b>` : "",
     sh.desc ? (it.note ? `<span class="kt-note">${esc(it.note)}</span>` : "&nbsp;") : "",

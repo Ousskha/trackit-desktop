@@ -18,6 +18,7 @@ import { CX, CP } from "@/locales/catalogue-multi";
 import { addPage, deletePage, disableManualPages, enableManualPages, movePage, moveProductToPage, moveSectionToPage, pageCounts, renamePage, buildPages } from "@/lib/catalogue/pages";
 import { resolveCatalogues, activeOf, createCatalogue, duplicateCatalogue, updateCatalogue, deleteCatalogue, type SavedCatalogue } from "@/lib/catalogue/store";
 import { cn } from "@/lib/utils";
+import { coverCollage, currencyFor } from "@/lib/catalogue/meta";
 
 const mmPx = (mm: number) => (mm * 96) / 25.4;
 
@@ -32,21 +33,6 @@ const DX = {
   fr: { design: "Design et mise en page", title: "Titre du catalogue", subtitle: "Sous-titre", format: "Format de page", orient: "Orientation", portrait: "Portrait", landscape: "Paysage", cols: "Produits par ligne", image: "Taille de l'image", text: "Taille du texte", spacing: "Espacement", s: "Petit", m: "Moyen", l: "Grand", compact: "Compact", normal: "Normal", airy: "Aéré", theme: "Thème", orange: "Blanc et orange", classic: "Classique", cover: "Page de couverture", dndHint: "Maintenez une carte produit (ou glissez-la à la souris) puis déposez-la où vous voulez. Glissez le titre d'une section pour la déplacer. Le bouton ✕ masque le produit du catalogue sans le supprimer.", hidden: "Produits masqués", showAll: "Tout afficher", show: "Informations affichées", image_: "Image", name: "Nom", price: "Prix", unit: "Unité" },
   en: { design: "Design & layout", title: "Catalogue title", subtitle: "Subtitle", format: "Page format", orient: "Orientation", portrait: "Portrait", landscape: "Landscape", cols: "Products per row", image: "Image size", text: "Text size", spacing: "Spacing", s: "Small", m: "Medium", l: "Large", compact: "Compact", normal: "Normal", airy: "Airy", theme: "Theme", orange: "White & orange", classic: "Classic", cover: "Cover page", dndHint: "Press and hold a product card (or drag it with the mouse), then drop it where you want. Drag a section title to move the whole section. The ✕ button hides a product from the catalogue without deleting it.", hidden: "Hidden products", showAll: "Show all", show: "Displayed information", image_: "Image", name: "Name", price: "Price", unit: "Unit" },
 } as const;
-
-/** Up to 8 product photos for the cover, taken round-robin so every section is represented. */
-function coverCollage(sections: { items: { image?: string }[] }[]): string[] {
-  const out: string[] = [];
-  for (let round = 0; out.length < 8 && round < 8; round++)
-    for (const s of sections) { const im = s.items.filter((i) => i.image)[round]?.image; if (im && !out.includes(im)) out.push(im); if (out.length >= 8) break; }
-  return out;
-}
-
-/** "د.م." / "DH": an Arabic symbol never appears on a French/English catalogue. */
-function currencyFor(raw: string | undefined, lang: CatLang) {
-  const c = (raw || "").trim();
-  if (lang === "ar") return !c || /^(dh|mad)\.?$/i.test(c) ? "د.م." : c;
-  return !c || /[\u0600-\u06FF]/.test(c) ? "DH" : c;
-}
 
 const PREVIEW_CSS = `
 .kt-dnd{position:relative;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-touch-callout:none}

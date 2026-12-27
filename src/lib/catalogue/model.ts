@@ -32,6 +32,8 @@ export type CatalogueItem = {
   stock?: number;
   cost?: number;
   sku?: string;
+  /** Category label (printed only when show.cat is on; used by product reports). */
+  category?: string;
   /** Catalogue-only caption (never stored on the product). */
   note?: string;
 };
@@ -231,14 +233,16 @@ export type CatalogueStyle = {
   fit?: "contain" | "cover";
   imageRatio?: "square" | "tall" | "wide";
   cardPad?: "s" | "m" | "l";
+  /** Page side margins. */
+  margin?: "s" | "m" | "l";
   nameSize?: "s" | "m" | "l";
   priceSize?: "s" | "m" | "l";
-  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean; desc?: boolean };
+  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean; desc?: boolean; cat?: boolean };
 };
 
 export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
-  title: "", subtitle: "", footer: "", cardBorder: "thin", cardBorderStyle: "solid", cardBg: "soft", align: "start", fit: "contain", imageRatio: "square", cardPad: "m", nameSize: "m", priceSize: "m", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
-  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true, desc: false },
+  title: "", subtitle: "", footer: "", cardBorder: "thin", cardBorderStyle: "solid", cardBg: "soft", align: "start", fit: "contain", imageRatio: "square", cardPad: "m", margin: "m", nameSize: "m", priceSize: "m", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
+  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true, desc: false, cat: false },
 };
 
 export const resolveStyle = (s: CatalogueStyle = {}) => ({
@@ -263,7 +267,7 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   const [bw, bh] = FORMATS[st.format];
   const w = st.orientation === "landscape" ? bh : bw;
   const h = st.orientation === "landscape" ? bw : bh;
-  const marginX = Math.round(w * 0.076 * 10) / 10;
+  const marginX = Math.round(w * 0.076 * { s: 0.6, m: 1, l: 1.5 }[st.margin] * 10) / 10;
   const top = 24, bottom = 22;
   const sp = { compact: 0.7, normal: 1, airy: 1.4 }[st.spacing];
   const ts = { s: 0.85, m: 1, l: 1.2 }[st.textSize];
@@ -276,7 +280,7 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   const imgH = st.show.image ? cardW * ir : 0;
   const nameH = st.show.name ? nameFont * 1.5 * 2 + 1.5 : 0;
   const priceH = st.show.price ? priceFont * 1.5 + 0.6 : 0;
-  const infoLines = (st.show.qty ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0) + (st.show.desc ? 1 : 0);
+  const infoLines = (st.show.qty ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0) + (st.show.desc ? 1 : 0) + (st.show.cat ? 1 : 0);
   const infoH = infoLines ? infoLines * smallFont * 1.45 + 1.2 : 0;
   const padMm = { s: 0.8, m: 1.6, l: 2.6 }[st.cardPad];
   const rowH = imgH + nameH + infoH + priceH + (st.show.image ? 2 : 0) + 1 + (padMm - 1.6) * 2;

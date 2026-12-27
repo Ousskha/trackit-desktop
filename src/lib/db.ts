@@ -323,6 +323,8 @@ export interface Settings {
   /** Independent saved catalogues (each with its own layout/style/language). Non-indexed settings fields: no schema change. */
   catalogues?: import("./catalogue/store").SavedCatalogue[];
   activeCatalogueId?: string;
+  /** Saved product-report configurations (non-indexed settings field: no schema change). */
+  productReports?: import("./catalogue/product-report").SavedProductReport[];
   companyName: string;
   logo?: string;
   currency: string;
