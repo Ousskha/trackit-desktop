@@ -385,7 +385,7 @@ export default function CataloguePdf() {
               {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
           <label className="text-sm space-y-1 block flex-1 min-w-[200px]"><span className="text-muted-foreground">{cx.name}</span>
-            <Input data-testid="cat-name" value={active?.name || ""} maxLength={80} onChange={(e) => persist(updateCatalogue(catsRef.current, activeId, { name: e.target.value }), activeId)} /></label>
+            <Input data-testid="cat-name" value={active?.name || ""} maxLength={200} onChange={(e) => persist(updateCatalogue(catsRef.current, activeId, { name: e.target.value }), activeId)} /></label>
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" data-testid="cat-new" onClick={onNew}>{cx.newCat}</Button>
             <Button variant="secondary" size="sm" data-testid="cat-dup" onClick={onDup}>{cx.dup}</Button>
