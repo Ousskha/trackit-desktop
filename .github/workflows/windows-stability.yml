@@ -102,6 +102,10 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-look.e2e.cjs
+      - name: Catalogue pages, groups, card design
+        if: always()
+        shell: bash
+        run: node e2e/catalogue-pages.e2e.cjs
       - name: Multiple catalogues, page breaks, footer
         if: always()
         shell: bash

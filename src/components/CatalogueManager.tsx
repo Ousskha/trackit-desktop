@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isCustomKey, customKey, layoutSections, setSectionVisible, type CatalogueLayout, type CatalogueSourceProduct } from "@/lib/catalogue/model";
 import { cn } from "@/lib/utils";
-import { CX } from "@/locales/catalogue-multi";
+import { CX, CP } from "@/locales/catalogue-multi";
+import { moveProductToPage, moveSectionToPage, pageOfProduct } from "@/lib/catalogue/pages";
 import { FileText } from "lucide-react";
 
 const TX = {
@@ -29,6 +30,18 @@ export default function CatalogueManager({
 }) {
   const x = TX[lang] || TX.en;
   const cx = CX[lang] || CX.en;
+  const cp = CP[lang] || CP.en;
+  const [newGroup, setNewGroup] = useState("");
+  const addGroup = () => { const n = newGroup.trim(); if (!n) return; onChange({ ...layout, groups: [...(layout.groups || []), { id: "g" + Date.now().toString(36), name: n }] }); setNewGroup(""); };
+  const delGroup = (id: string) => onChange({ ...layout, groups: (layout.groups || []).filter((g) => g.id !== id), groupOf: Object.fromEntries(Object.entries(layout.groupOf || {}).filter(([, v]) => v !== id)) });
+  const setGroupOf = (key: string, id: string) => { const g = { ...(layout.groupOf || {}) }; if (id) g[key] = id; else delete g[key]; onChange({ ...layout, groupOf: g }); };
+  const setSecStyle = (key: string, patch: Record<string, string>) => {
+    const cur = { ...(layout.sectionStyle?.[key] || {}), ...patch } as Record<string, string>;
+    for (const k of Object.keys(cur)) if (!cur[k]) delete cur[k];
+    const all = { ...(layout.sectionStyle || {}) }; if (Object.keys(cur).length) all[key] = cur; else delete all[key];
+    onChange({ ...layout, sectionStyle: all });
+  };
+  const setNote = (id: number | string, v: string) => { const n = { ...(layout.notes || {}) }; if (v.trim()) n[String(id)] = v; else delete n[String(id)]; onChange({ ...layout, notes: n }); };
   const brk = new Set(layout.breakBefore || []);
   const toggleBreak = (key: string) => { const n = new Set(brk); n.has(key) ? n.delete(key) : n.add(key); onChange({ ...layout, breakBefore: [...n] }); };
   const sections = useMemo(() => layoutSections(products, layout, { includeUnpriced, locale }), [products, layout, includeUnpriced, locale]);
@@ -103,6 +116,11 @@ export default function CatalogueManager({
               <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={x.name} onKeyDown={(e) => e.key === "Enter" && addSection()} />
               <Button variant="secondary" onClick={addSection} aria-label={x.add}><Plus className="w-4 h-4" /></Button>
             </div>
+            <div className="rounded-lg border border-border p-2 space-y-1.5" data-testid="cat-groups">
+              <span className="eyebrow">{cp.groups}</span>
+              <div className="flex flex-wrap gap-1">{(layout.groups || []).map((g) => <span key={g.id} className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs">{g.name}<button type="button" aria-label="x" className="text-destructive" onClick={() => delGroup(g.id)}>×</button></span>)}</div>
+              <div className="flex gap-1.5"><Input maxLength={80} data-testid="cat-group-name" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} placeholder={cp.groupName} onKeyDown={(e) => e.key === "Enter" && addGroup()} /><Button variant="secondary" data-testid="cat-group-add" onClick={addGroup} aria-label={cp.groups}><Plus className="w-4 h-4" /></Button></div>
+            </div>
           </div>
           {/* products of the selected section */}
           <div className="flex min-h-0 flex-col gap-2">
@@ -114,6 +132,24 @@ export default function CatalogueManager({
               </span>
               {current?.custom && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteSection(current.key)}><Trash2 className="w-3.5 h-3.5" /> {x.del}</Button>}
             </div>
+            {current && (
+              <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-2 text-xs" data-testid="cat-section-opts">
+                <label className="space-y-0.5 block"><span className="text-muted-foreground">{cp.groupOf}</span>
+                  <select data-testid="cat-group-of" className="h-8 rounded-md border border-input bg-background px-1.5" value={layout.groupOf?.[current.key] || ""} onChange={(e) => setGroupOf(current.key, e.target.value)}>
+                    <option value="">{cp.noGroup}</option>{(layout.groups || []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select></label>
+                {layout.pages && <label className="space-y-0.5 block"><span className="text-muted-foreground">{cp.secPage}</span>
+                  <select data-testid="cat-section-page" className="h-8 rounded-md border border-input bg-background px-1.5" value="" onChange={(e) => e.target.value && onChange(moveSectionToPage(layout, current.items.filter((i) => !i.excluded), e.target.value))}>
+                    <option value="">—</option>{layout.pages.map((pg) => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
+                  </select></label>}
+                {([["border", cp.border, [["", cp.inherit], ["none", cp.none], ["thin", cp.thin], ["medium", cp.medium], ["thick", cp.thick]]], ["bg", cp.bg, [["", cp.inherit], ["soft", cp.soft], ["white", cp.white], ["none", cp.transparent]]], ["align", cp.align, [["", cp.inherit], ["start", cp.start], ["center", cp.center], ["end", cp.end]]], ["fit", cp.fit, [["", cp.inherit], ["contain", cp.contain], ["cover", cp.cover]]]] as [string, string, string[][]][]).map(([k, label, opts]) => (
+                  <label key={k} className="space-y-0.5 block"><span className="text-muted-foreground">{cp.secStyle}: {label}</span>
+                    <select data-testid={`cat-sec-${k}`} className="h-8 rounded-md border border-input bg-background px-1.5" value={(layout.sectionStyle?.[current.key] as Record<string, string> | undefined)?.[k] || ""} onChange={(e) => setSecStyle(current.key, { [k]: e.target.value })}>
+                      {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select></label>
+                ))}
+              </div>
+            )}
             <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pe-1" data-testid="cat-products">
               {!current || current.items.length === 0 ? <p className="text-sm text-muted-foreground py-6 text-center">{current?.custom ? x.empty : x.none}</p> :
                 current.items.slice(0, 400).map((p, i) => (
@@ -136,6 +172,12 @@ export default function CatalogueManager({
                         {sections.filter((s) => s.key !== current.key).map((s) => <SelectItem key={s.key} value={s.key}>{titleOf(s)}</SelectItem>)}
                       </SelectContent>
                     </Select>
+                    {layout.pages && (
+                      <select aria-label={cp.movePage} data-testid="cat-product-page" className="h-7 w-[110px] rounded-md border border-input bg-background px-1 text-[11px]" value={pageOfProduct(layout, p.id) || ""} onChange={(e) => e.target.value && onChange(moveProductToPage(layout, p.id, e.target.value))}>
+                        <option value="">{cp.movePage}</option>{layout.pages.map((pg) => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
+                      </select>
+                    )}
+                    <Input className="h-7 w-full text-[11px]" maxLength={120} data-testid="cat-note" placeholder={cp.note} value={layout.notes?.[String(p.id)] || ""} onChange={(e) => setNote(p.id, e.target.value)} />
                   </div>
                 ))}
             </div>

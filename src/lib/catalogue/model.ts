@@ -32,9 +32,13 @@ export type CatalogueItem = {
   stock?: number;
   cost?: number;
   sku?: string;
+  /** Catalogue-only caption (never stored on the product). */
+  note?: string;
 };
 
 export type CatalogueSection = {
+  /** Catalogue-only main-category heading this section sits under. */
+  group?: string;
   /** Stable section key (category name, or c:<id> for a custom section). */
   key?: string;
   /** Category name as stored; "" = products without a category. */
@@ -135,9 +139,25 @@ export type CatalogueLayout = {
   excluded?: (number | string)[];
   /** Section keys that always start on a new page (user-controlled page breaks). */
   breakBefore?: string[];
+  /** Independent, user-managed pages (absent = automatic pagination). Pages belong to this catalogue only. */
+  pages?: { id: string; name: string }[];
+  /** productId -> page id (products without a valid page flow into trailing automatic pages). */
+  pageOf?: Record<string, string>;
+  /** Catalogue-only main categories; sections are placed under them with `groupOf`. */
+  groups?: { id: string; name: string }[];
+  /** section key -> group id. */
+  groupOf?: Record<string, string>;
+  /** Per-section card look overrides (visual only, no geometry change). */
+  sectionStyle?: Record<string, SectionStyle>;
+  /** productId -> catalogue-only caption. */
+  notes?: Record<string, string>;
   /** Look & layout of the exported document. */
   style?: CatalogueStyle;
 };
+
+export type SectionStyle = { border?: CardBorder; bg?: CardBg; align?: "start" | "center" | "end"; fit?: "contain" | "cover" };
+export type CardBorder = "none" | "thin" | "medium" | "thick";
+export type CardBg = "soft" | "white" | "none";
 
 export const customKey = (id: string) => `c:${id}`;
 export const isCustomKey = (k: string) => k.startsWith("c:");
@@ -174,7 +194,7 @@ export function layoutSections(products: CatalogueSourceProduct[], layout: Catal
       if (rb !== undefined) return 1;
       return coll.compare(a.name, b.name);
     });
-    return { key, title: customName.get(key) ?? key, custom: isCustomKey(key), items };
+    return { key, title: customName.get(key) ?? key, custom: isCustomKey(key), items: items.map((it) => (layout.notes?.[String(it.id)] ? { ...it, note: layout.notes[String(it.id)] } : it)) };
   });
 }
 
@@ -183,7 +203,7 @@ export function buildSectionsWithLayout(products: CatalogueSourceProduct[], layo
   const wanted = opts.categories ? new Set(opts.categories) : null;
   return layoutSections(products, layout, opts)
     .filter((s) => s.custom || !wanted || wanted.has(s.key))
-    .map((s) => ({ key: s.key, category: s.title, items: s.items.filter((i) => !i.excluded).map(({ excluded: _e, ...rest }) => rest) }))
+    .map((s) => ({ key: s.key, category: s.title, group: layout.groupOf?.[s.key] ? (layout.groups || []).find((g) => g.id === layout.groupOf![s.key])?.name : undefined, items: s.items.filter((i) => !i.excluded).map(({ excluded: _e, ...rest }) => rest) }))
     .filter((s) => s.items.length > 0);
 }
 
@@ -203,12 +223,22 @@ export type CatalogueStyle = {
   cover?: boolean;
   /** Optional footer text printed on every product page (defaults to the company name). */
   footer?: string;
-  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean };
+  /** Card look (global defaults; sections may override border/bg/align/fit). */
+  cardBorder?: CardBorder;
+  cardBorderStyle?: "solid" | "dashed";
+  cardBg?: CardBg;
+  align?: "start" | "center" | "end";
+  fit?: "contain" | "cover";
+  imageRatio?: "square" | "tall" | "wide";
+  cardPad?: "s" | "m" | "l";
+  nameSize?: "s" | "m" | "l";
+  priceSize?: "s" | "m" | "l";
+  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean; desc?: boolean };
 };
 
 export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
-  title: "", subtitle: "", footer: "", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
-  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true },
+  title: "", subtitle: "", footer: "", cardBorder: "thin", cardBorderStyle: "solid", cardBg: "soft", align: "start", fit: "contain", imageRatio: "square", cardPad: "m", nameSize: "m", priceSize: "m", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
+  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true, desc: false },
 };
 
 export const resolveStyle = (s: CatalogueStyle = {}) => ({
@@ -225,7 +255,7 @@ export type Geo = {
   w: number; h: number; marginX: number; top: number; bottom: number; contentH: number;
   cols: number; gap: number; cardW: number; imgH: number; nameH: number; priceH: number;
   rowH: number; rowGap: number; headingH: number; contH: number; nameFont: number; priceFont: number; smallFont: number;
-  showImage: boolean; showName: boolean; showPrice: boolean; infoH: number; minScale: number; maxScale: number;
+  showImage: boolean; showName: boolean; showPrice: boolean; padMm: number; infoH: number; minScale: number; maxScale: number;
 };
 
 export function geometry(style: CatalogueStyle = {}): Geo {
@@ -237,36 +267,40 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   const top = 24, bottom = 22;
   const sp = { compact: 0.7, normal: 1, airy: 1.4 }[st.spacing];
   const ts = { s: 0.85, m: 1, l: 1.2 }[st.textSize];
-  const ir = { s: 0.72, m: 0.98, l: 1.2 }[st.imageSize];
+  const ir = { s: 0.72, m: 0.98, l: 1.2 }[st.imageSize] * { square: 1, tall: 1.25, wide: 0.78 }[st.imageRatio];
   const gap = 5 * sp, rowGap = 6 * sp;
   const cardW = (w - 2 * marginX - gap * (st.cols - 1)) / st.cols;
-  const nameFont = Math.min(5.6, Math.max(2.6, cardW * 0.072 * ts));
-  const priceFont = Math.min(8, Math.max(3.2, cardW * 0.1 * ts));
+  const nameFont = Math.min(6.4, Math.max(2.6, cardW * 0.072 * ts * { s: 0.85, m: 1, l: 1.2 }[st.nameSize]));
+  const priceFont = Math.min(9, Math.max(3.2, cardW * 0.1 * ts * { s: 0.85, m: 1, l: 1.2 }[st.priceSize]));
   const smallFont = Math.max(2.2, nameFont * 0.8);
   const imgH = st.show.image ? cardW * ir : 0;
   const nameH = st.show.name ? nameFont * 1.5 * 2 + 1.5 : 0;
   const priceH = st.show.price ? priceFont * 1.5 + 0.6 : 0;
-  const infoLines = (st.show.qty ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0);
+  const infoLines = (st.show.qty ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0) + (st.show.desc ? 1 : 0);
   const infoH = infoLines ? infoLines * smallFont * 1.45 + 1.2 : 0;
-  const rowH = imgH + nameH + infoH + priceH + (st.show.image ? 2 : 0) + 1;
+  const padMm = { s: 0.8, m: 1.6, l: 2.6 }[st.cardPad];
+  const rowH = imgH + nameH + infoH + priceH + (st.show.image ? 2 : 0) + 1 + (padMm - 1.6) * 2;
   // cards may shrink / grow a little per page so that pages end full (image area absorbs the change)
   const minScale = imgH ? Math.max(0.8, (rowH - 0.45 * imgH) / rowH) : 1;
   return {
     w, h, marginX, top, bottom, contentH: h - top - bottom, cols: st.cols, gap, cardW, imgH, nameH, priceH, rowH, rowGap,
     headingH: 20, contH: 11, nameFont, priceFont, smallFont,
-    showImage: st.show.image, showName: st.show.name, showPrice: st.show.price, infoH, minScale, maxScale: imgH ? 1.28 : 1,
+    showImage: st.show.image, showName: st.show.name, showPrice: st.show.price, padMm, infoH, minScale, maxScale: imgH ? 1.28 : 1,
   };
 }
 
 /* ------------------------------ pagination ------------------------------ */
 
 export type PageBlock =
-  | { kind: "heading"; category: string; key?: string; index: number; count: number }
+  | { kind: "group"; name: string }
+  | { kind: "heading"; category: string; key?: string; index: number; count: number; sub?: boolean }
   | { kind: "continued"; category: string; key?: string }
   | { kind: "row"; items: CatalogueItem[]; key?: string };
 
 /** `scale`: row-height factor for this page (cards stretch/shrink slightly so the page ends full). */
-export type CataloguePage = { blocks: PageBlock[]; scale: number; fill: number };
+/** Height (mm) of a main-category banner. */
+export const GROUP_H = 24;
+export type CataloguePage = { blocks: PageBlock[]; scale: number; fill: number; /** manual page id / name (absent for automatic pages) */ id?: string; name?: string; cont?: boolean };
 
 export function paginate(sections: CatalogueSection[], geo: Geo = geometry(), breakBefore: string[] = []): CataloguePage[] {
   const base = paginateWith(sections, geo, breakBefore);
@@ -284,32 +318,57 @@ function paginateWith(sections: CatalogueSection[], geo: Geo, breakBefore: strin
   const pages: CataloguePage[] = [];
   let cur: PageBlock[] = [];
   let fixed = 0, rows = 0;
+  let floor = geo.minScale;
+  const RELAXED = Math.max(0.6, (geo.rowH - 0.65 * geo.imgH) / geo.rowH);
   // scale at which `f` mm of fixed blocks + `r` rows exactly fill the page
   const sFor = (f: number, r: number) => (r ? (geo.contentH - f - r * geo.rowGap) / (r * geo.rowH) : Infinity);
-  const fits = (f: number, r: number) => sFor(f, r) >= geo.minScale;
+  const fits = (f: number, r: number, fl = floor) => sFor(f, r) >= fl;
   const flush = () => {
     if (!cur.length) return;
     const natural = (fixed + rows * (geo.rowH + geo.rowGap)) / geo.contentH;
     const fit = sFor(fixed, rows);
     // stretch pages that are mostly full; leave sparse ones (e.g. the last page) at natural size
-    const scale = rows ? (natural >= 0.55 || fit < 1 ? Math.min(geo.maxScale, Math.max(geo.minScale, fit)) : 1) : 1;
+    const scale = rows ? (natural >= 0.55 || fit < 1 ? Math.min(geo.maxScale, Math.max(floor, fit)) : 1) : 1;
     pages.push({ blocks: cur, scale, fill: Math.min(1, (fixed + rows * (geo.rowH * scale + geo.rowGap)) / geo.contentH) });
-    cur = []; fixed = 0; rows = 0;
+    cur = []; fixed = 0; rows = 0; floor = geo.minScale;
   };
+  let prevGroup: string | undefined;
   sections.forEach((s, si) => {
     if (!s.items.length) return;
+    const newGroup = s.group !== undefined && s.group !== prevGroup;
+    prevGroup = s.group;
+    const head = geo.headingH + (newGroup ? GROUP_H : 0);
     // a heading is never left alone at the bottom: it needs room for one row too
-    if (cur.length && (!fits(fixed + geo.headingH, rows + 1) || (s.key !== undefined && brk.has(s.key)))) flush();
-    cur.push({ kind: "heading", category: s.category, key: s.key, index: si + 1, count: s.items.length });
+    if (cur.length && (!fits(fixed + head, rows + 1) || (s.key !== undefined && brk.has(s.key)))) flush();
+    if (newGroup) { cur.push({ kind: "group", name: s.group! }); fixed += GROUP_H; }
+    cur.push({ kind: "heading", category: s.category, key: s.key, index: si + 1, count: s.items.length, sub: s.group !== undefined });
     fixed += geo.headingH;
+    let rowsHere = 0;
     for (let i = 0; i < s.items.length; i += geo.cols) {
+      const remaining = Math.ceil((s.items.length - i) / geo.cols);
       if (!fits(fixed, rows + 1)) {
-        flush();
-        cur.push({ kind: "continued", category: s.category, key: s.key });
-        fixed += geo.contH;
+        // widow rule: never leave a single row alone on the next page. Squeeze this page a little more,
+        // or hand the last row of this section over so that the next page starts with two rows.
+        // The order of the products is never changed — only where the page boundary falls.
+        if (remaining === 1 && fits(fixed, rows + 1, RELAXED)) { floor = RELAXED; }
+        else {
+          if (remaining === 1 && rowsHere >= 2) {
+            const last = cur.pop() as PageBlock & { kind: "row" };
+            rows--; rowsHere--; i -= geo.cols;
+            flush();
+            cur.push({ kind: "continued", category: s.category, key: s.key }); fixed += geo.contH;
+            cur.push(last); rows++; rowsHere++; i += geo.cols;
+            // the current row (the one that did not fit) follows on this new page
+            cur.push({ kind: "row", items: s.items.slice(i, i + geo.cols), key: s.key }); rows++; rowsHere++;
+            continue;
+          }
+          flush();
+          cur.push({ kind: "continued", category: s.category, key: s.key });
+          fixed += geo.contH;
+        }
       }
       cur.push({ kind: "row", items: s.items.slice(i, i + geo.cols), key: s.key });
-      rows++;
+      rows++; rowsHere++;
     }
   });
   flush();

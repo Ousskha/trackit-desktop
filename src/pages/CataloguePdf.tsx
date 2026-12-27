@@ -14,7 +14,8 @@ import { renderPages, wrapDoc, catalogueCss, type CatLang, type CatalogueMeta } 
 import { Input } from "@/components/ui/input";
 import { Eye } from "lucide-react";
 import { canShareFiles, confirmAction } from "@/lib/platform";
-import { CX } from "@/locales/catalogue-multi";
+import { CX, CP } from "@/locales/catalogue-multi";
+import { addPage, deletePage, disableManualPages, enableManualPages, movePage, moveProductToPage, moveSectionToPage, pageCounts, renamePage, buildPages } from "@/lib/catalogue/pages";
 import { resolveCatalogues, activeOf, createCatalogue, duplicateCatalogue, updateCatalogue, deleteCatalogue, type SavedCatalogue } from "@/lib/catalogue/store";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +60,7 @@ const PREVIEW_CSS = `
 `;
 
 type DropTarget =
-  | { kind: "product"; key: string; before: string | null; rect: { x: number; y: number; w: number; h: number } }
+  | { kind: "product"; key: string; before: string | null; page?: string; rect: { x: number; y: number; w: number; h: number } }
   | { kind: "section"; before: string | null; rect: { x: number; y: number; w: number; h: number } };
 
 /**
@@ -68,7 +69,7 @@ type DropTarget =
  */
 function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, onHide }: {
   pages: string[]; lang: CatLang; geo: Geo; theme: "orange" | "classic";
-  onMoveProduct: (id: string, key: string, before: string | null) => void;
+  onMoveProduct: (id: string, key: string, before: string | null, page?: string) => void;
   onMoveSection: (key: string, before: string | null) => void;
   onHide: (id: string) => void;
 }) {
@@ -117,13 +118,22 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
           const i = list.indexOf(tcard);
           const before = firstHalf ? tcard.dataset.pid! : (list[i + 1]?.dataset.pid ?? null);
           const barX = firstHalf !== rtl ? r.left : r.right;
-          return { kind: "product", key, before, rect: { x: barX - 2, y: r.top, w: 4, h: r.height } };
+          return { kind: "product", key, before, page: tcard.closest<HTMLElement>("[data-mpage]")?.dataset.mpage, rect: { x: barX - 2, y: r.top, w: 4, h: r.height } };
         }
         if (thead) {
           const key = thead.dataset.sec ?? "";
           const first = cardsOf(key).filter((c) => c !== st!.src)[0];
           const r = thead.getBoundingClientRect();
-          return { kind: "product", key, before: first?.dataset.pid ?? null, rect: { x: r.left, y: r.bottom - 2, w: r.width, h: 4 } };
+          return { kind: "product", key, before: first?.dataset.pid ?? null, page: thead.closest<HTMLElement>("[data-mpage]")?.dataset.mpage, rect: { x: r.left, y: r.bottom - 2, w: r.width, h: 4 } };
+        }
+        // empty area of a manual page: append to its last section
+        const pg = at.closest<HTMLElement>("[data-mpage]");
+        if (pg && pg.dataset.mpage) {
+          const cards = [...pg.querySelectorAll<HTMLElement>(".kt-dnd")].filter((c) => c !== st!.src);
+          const lastC = cards[cards.length - 1];
+          const key = lastC?.dataset.sec ?? st.key;
+          const r = (lastC || pg).getBoundingClientRect();
+          return { kind: "product", key, before: null, page: pg.dataset.mpage, rect: { x: r.left, y: r.bottom - 2, w: r.width, h: 4 } };
         }
         return null;
       }
@@ -168,7 +178,7 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
       if (s.active) {
         suppressClick = true; setTimeout(() => (suppressClick = false), 0);
         const t = s.target;
-        if (commit && t) { t.kind === "product" ? cb.current.onMoveProduct(s.id, t.key, t.before) : cb.current.onMoveSection(s.key, t.before); }
+        if (commit && t) { t.kind === "product" ? cb.current.onMoveProduct(s.id, t.key, t.before, t.page) : cb.current.onMoveSection(s.key, t.before); }
       }
     };
     const down = (e: PointerEvent) => {
@@ -311,6 +321,7 @@ export default function CataloguePdf() {
   const geo = useMemo(() => geometry(style), [style]);
   const setStyle = (patch: Partial<CatalogueStyle>) => setLayout({ ...layout, style: { ...(layout.style || {}), ...patch } });
   const dx = DX[(uiLang as "ar" | "fr" | "en")] || DX.en;
+  const cp = CP[(uiLang as "ar" | "fr" | "en")] || CP.en;
   const px = PX[(uiLang as "ar" | "fr" | "en")] || PX.en;
   const meta: CatalogueMeta = useMemo(() => ({
     lang: docLang, style,
@@ -323,12 +334,19 @@ export default function CataloguePdf() {
     totalCategories: sections.length,
     collage: coverCollage(sections),
     geo,
-  }), [docLang, settings, sections, style, geo]);
-  const pages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo, layout.breakBefore), meta) : []), [sections, meta, geo, layout.breakBefore]);
+    sectionStyle: layout.sectionStyle,
+  }), [docLang, settings, sections, style, geo, layout.sectionStyle]);
+  const pgCounts = useMemo(() => pageCounts(layout, sections), [layout.pages, layout.pageOf, sections]);
+  const printPages = useMemo(() => buildPages(sections, geo, layout), [sections, geo, layout.pages, layout.pageOf, layout.breakBefore]);
+  const pages = useMemo(() => (sections.length ? renderPages(printPages, meta) : []), [sections, meta, geo, printPages]);
   // Preview = the very same pages plus drag handles / hide buttons (never part of the PDF or print output).
-  const previewPages = useMemo(() => (sections.length ? renderPages(paginate(sections, geo, layout.breakBefore), { ...meta, interactive: true }) : []), [sections, meta, geo, layout.breakBefore]);
+  const previewPages = useMemo(() => (sections.length ? renderPages(printPages, { ...meta, interactive: true }) : []), [sections, meta, geo, printPages]);
   const lopts = { includeUnpriced, locale };
-  const onMoveProduct = (id: string, key: string, before: string | null) => setLayout(moveProductInLayout(products, layout, id, key, before, lopts));
+  const onMoveProduct = (id: string, key: string, before: string | null, page?: string) => {
+    let l = moveProductInLayout(products, layout, id, key, before, lopts);
+    if (layout.pages && page) l = moveProductToPage(l, id, page);
+    setLayout(l);
+  };
   const onMoveSection = (key: string, before: string | null) => setLayout(moveSectionInLayout(products, layout, key, before, lopts));
   const onHide = (id: string) => setLayout({ ...layout, excluded: [...new Set([...(layout.excluded || []).map(String), id])] });
   const onShow = (id: string) => setLayout({ ...layout, excluded: (layout.excluded || []).map(String).filter((x) => x !== id) });
@@ -459,6 +477,57 @@ export default function CataloguePdf() {
         <p className="text-xs text-muted-foreground">{t("orderNote")} {t("noteNoCost")}</p>
       </div>
 
+      <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3" data-testid="cat-card-design">
+        <div className="eyebrow">{cp.card}</div>
+        <div className="flex flex-wrap gap-3 text-sm">
+          {([
+            ["cardBorder", cp.border, [["none", cp.none], ["thin", cp.thin], ["medium", cp.medium], ["thick", cp.thick]]],
+            ["cardBorderStyle", cp.border + " ·", [["solid", cp.solid], ["dashed", cp.dashed]]],
+            ["cardBg", cp.bg, [["soft", cp.soft], ["white", cp.white], ["none", cp.transparent]]],
+            ["align", cp.align, [["start", cp.start], ["center", cp.center], ["end", cp.end]]],
+            ["fit", cp.fit, [["contain", cp.contain], ["cover", cp.cover]]],
+            ["imageRatio", cp.ratio, [["square", cp.square], ["tall", cp.tall], ["wide", cp.wide]]],
+            ["cardPad", cp.pad, [["s", cp.s], ["m", cp.m], ["l", cp.l]]],
+            ["nameSize", cp.nameSize, [["s", cp.s], ["m", cp.m], ["l", cp.l]]],
+            ["priceSize", cp.priceSize, [["s", cp.s], ["m", cp.m], ["l", cp.l]]],
+          ] as [keyof CatalogueStyle, string, string[][]][]).map(([k, label, opts]) => (
+            <label key={k} className="space-y-1 block"><span className="text-muted-foreground text-xs">{label}</span>
+              <select data-testid={`cat-card-${k}`} value={String(style[k as keyof typeof style])} onChange={(e) => setStyle({ [k]: e.target.value } as Partial<CatalogueStyle>)} className="h-9 w-full min-w-[110px] rounded-md border border-input bg-background px-2 text-sm">
+                {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select></label>
+          ))}
+        </div>
+      </div>
+
+      <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3" data-testid="cat-pages">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="eyebrow">{cp.pages}</span>
+          {!layout.pages
+            ? <Button size="sm" variant="secondary" data-testid="cat-pages-enable" disabled={!printPages.length} onClick={() => setLayout(enableManualPages(layout, printPages, (n) => `${cp.pageN} ${n}`))}>{cp.manual}</Button>
+            : <span className="flex gap-2"><Button size="sm" variant="secondary" data-testid="cat-page-add" onClick={() => setLayout(addPage(layout, `${cp.pageN} ${(layout.pages?.length || 0) + 1}`).layout)}>{cp.addPage}</Button>
+              <Button size="sm" variant="ghost" data-testid="cat-pages-disable" onClick={() => setLayout(disableManualPages(layout))}>{cp.backAuto}</Button></span>}
+        </div>
+        {!layout.pages ? <p className="text-xs text-muted-foreground">{cp.auto}</p> : (
+          <div className="space-y-1.5">
+            {(layout.pages || []).map((pg, i, arr) => {
+              const n = pgCounts[pg.id] || 0;
+              return (
+                <div key={pg.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-2 py-1.5" data-testid={`cat-page-row-${i}`}>
+                  <span className="text-xs text-muted-foreground w-6 num">{i + 1}</span>
+                  <Input className="h-8 flex-1 min-w-[140px]" maxLength={200} aria-label={cp.pageName} data-testid={`cat-page-name-${i}`} value={pg.name} onChange={(e) => setLayout(renamePage(layout, pg.id, e.target.value))} />
+                  <span className="text-xs text-muted-foreground" data-testid={`cat-page-count-${i}`}>{n} {cp.products}{n === 0 ? ` · ${cp.emptyPg}` : ""}</span>
+                  <Button size="sm" variant="ghost" disabled={i === 0} aria-label={cp.up} data-testid={`cat-page-up-${i}`} onClick={() => setLayout(movePage(layout, pg.id, -1))}>↑</Button>
+                  <Button size="sm" variant="ghost" disabled={i === arr.length - 1} aria-label={cp.down} data-testid={`cat-page-down-${i}`} onClick={() => setLayout(movePage(layout, pg.id, 1))}>↓</Button>
+                  <Button size="sm" variant="ghost" className="text-destructive" disabled={arr.length <= 1} title={cp.delHint} data-testid={`cat-page-del-${i}`} onClick={() => setLayout(deletePage(layout, pg.id))}>{cp.del}</Button>
+                </div>
+              );
+            })}
+            {(pgCounts[""] || 0) > 0 && <p className="text-xs text-amber-600" data-testid="cat-pages-unassigned">{cp.unassigned}: {pgCounts[""]}</p>}
+            <p className="text-xs text-muted-foreground">{cp.delHint}</p>
+          </div>
+        )}
+      </div>
+
       <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-4" data-testid="cat-design">
         <div className="font-semibold">{dx.design}</div>
         <div className="grid sm:grid-cols-2 gap-3">
@@ -487,7 +556,7 @@ export default function CataloguePdf() {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-testid="cat-show">
           <span className="text-muted-foreground">{dx.show}</span>
-          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id]] as const).map(([k, label]) => (
+          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id], ["desc", cp.desc]] as const).map(([k, label]) => (
             <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k] ?? k === "id"} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
           ))}
           <span className="inline-flex items-center gap-2 flex-wrap" data-testid="cat-presets"><span className="text-muted-foreground">{px.preset}</span>

@@ -1,4 +1,4 @@
-import { type CataloguePage, type PageBlock, type Geo, type ResolvedStyle } from "./model";
+import { type CataloguePage, type PageBlock, type Geo, type ResolvedStyle, type SectionStyle, GROUP_H } from "./model";
 
 /**
  * Catalogue → HTML. One fixed-size A4 `<section class="kt-page">` per page, with
@@ -25,6 +25,8 @@ export type CatalogueMeta = {
   collage?: string[];
   /** Page geometry (used to centre incomplete rows). */
   geo?: Geo;
+  /** Per-section card look overrides. */
+  sectionStyle?: Record<string, SectionStyle>;
   style: ResolvedStyle;
   /** Preview only: adds drag handles / hide buttons / data attributes. Never set for PDF and print. */
   interactive?: boolean;
@@ -75,18 +77,24 @@ export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
 .kt-row{flex:none;height:calc(${g.rowH}mm * var(--rs));margin-bottom:${g.rowGap}mm;display:grid;grid-template-columns:repeat(${g.cols},1fr);gap:${g.gap}mm}
 .kt-row.part{display:flex;justify-content:center}
 .kt-row.part .kt-card{flex:0 0 ${g.cardW}mm;width:${g.cardW}mm}
-.kt-card{position:relative;display:flex;flex-direction:column;min-width:0;height:100%;border:.35mm solid var(--line);border-radius:3mm;overflow:hidden;background:var(--soft);padding:1.6mm 1.6mm 1.4mm;box-shadow:0 .5mm 1.4mm rgba(0,0,0,.06)}
+.kt-card{position:relative;display:flex;flex-direction:column;min-width:0;height:100%;border:var(--bd,.35mm) var(--bds,solid) var(--line);border-radius:3mm;overflow:hidden;background:var(--cbg,var(--soft));padding:${g.padMm}mm ${g.padMm}mm ${g.padMm - 0.2}mm;box-shadow:0 .5mm 1.4mm rgba(0,0,0,.06)}
 .kt-img{position:relative;flex:1 1 0;min-height:0;background:#fff;border-radius:2.2mm;display:flex;align-items:center;justify-content:center;padding:1.2mm}
-.kt-img img{width:100%;height:100%;object-fit:contain;display:block}
+.kt-img img{width:100%;height:100%;object-fit:var(--fit,contain);display:block;-webkit-user-drag:none;user-select:none;border-radius:1.4mm}
 .kt-img.ph svg{width:30%;height:30%}
 .kt-id{position:absolute;top:1.4mm;inset-inline-start:1.4mm;min-width:6mm;height:5mm;padding:0 1.6mm;border-radius:1.4mm;background:#fff;border:.3mm solid var(--line);font-size:${g.smallFont}mm;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;line-height:1}
-.kt-name{flex:none;padding:1.4mm 1mm 0;height:${g.nameH}mm;font-size:${g.nameFont}mm;font-weight:700;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;text-align:start}
-.kt-price{flex:none;display:flex;align-items:baseline;gap:1.2mm;white-space:nowrap;overflow:hidden;padding:0 1mm;height:${g.priceH}mm}
+.kt-name{flex:none;padding:1.4mm 1mm 0;height:${g.nameH}mm;font-size:${g.nameFont}mm;font-weight:700;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;text-align:var(--al,start)}
+.kt-price{flex:none;display:flex;align-items:baseline;justify-content:var(--jc,flex-start);gap:1.2mm;white-space:nowrap;overflow:hidden;padding:0 1mm;height:${g.priceH}mm}
 .kt-price b{font-size:${g.priceFont}mm;font-weight:800;color:var(--deep)}
 .kt-price span{font-size:${g.priceFont * 0.7}mm;color:var(--deep);font-weight:700}
 .kt-price em{font-style:normal;font-size:${g.smallFont}mm;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
-.kt-info{flex:none;padding:0 1mm;font-size:${g.smallFont}mm;line-height:1.45;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.kt-info{flex:none;padding:0 1mm;font-size:${g.smallFont}mm;line-height:1.45;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:var(--al,start)}
 .kt-info b{color:var(--ink);font-weight:700}
+.kt-group{flex:none;height:${GROUP_H - 4}mm;margin-bottom:4mm;display:flex;align-items:center;gap:4mm;background:var(--ink);color:#fff;border-radius:2.2mm;padding:0 5mm;overflow:hidden}
+.kt-group .bar{width:2.2mm;align-self:stretch;margin:2.5mm 0;border-radius:1mm;background:linear-gradient(180deg,var(--light),var(--deep))}
+.kt-group h1{margin:0;font-size:8.2mm;font-weight:800;letter-spacing:.3mm;line-height:1.2;overflow:hidden;max-height:16mm}
+.kt-head.sub{background:var(--soft);color:var(--ink);box-shadow:none;border:.35mm solid var(--line)}
+.kt-head.sub .no{background:var(--accent);color:#fff}.kt-head.sub .ct{color:var(--muted);opacity:1}
+.kt-note{font-style:italic}
 .kt-end{flex:1 1 0;min-height:0;margin-top:${g.rowGap}mm;border-radius:3mm;background:linear-gradient(120deg,var(--deep),var(--light));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2mm;padding:4mm;overflow:hidden}
 .kt-end .a{font-size:6.4mm;font-weight:800}.kt-end .b{font-size:3.6mm;opacity:.92}.kt-end .c{font-size:4mm;font-weight:700;margin-top:1mm}
 /* cover */
@@ -116,27 +124,38 @@ function card(it: { id?: number | string; name: string; image?: string; unit?: s
   const sh = m.style.show;
   const idChip = sh.id !== false && it.id !== undefined && it.id !== "" ? `<span class="kt-id"><bdi dir="ltr">${esc(it.id)}</bdi></span>` : "";
   const img = !sh.image ? "" : it.image
-    ? `<div class="kt-img">${idChip}<img src="${esc(it.image)}" alt=""></div>`
+    ? `<div class="kt-img">${idChip}<img src="${esc(it.image)}" alt="" draggable="false"></div>`
     : `<div class="kt-img ph">${idChip}${PLACEHOLDER}</div>`;
   const price = !sh.price ? "" : `<div class="kt-price">${it.price
     ? `<b>${fmtPrice(it.price, m.lang)}</b><span>${esc(m.currency)}</span>${sh.unit && it.unit ? `<em>/ ${esc(it.unit)}</em>` : ""}`
     : `<b>${TXT[m.lang].noPrice}</b>`}</div>`;
+  const secSt = (key !== undefined && m.sectionStyle?.[key]) || {};
+  const bdKey = secSt.border ?? m.style.cardBorder ?? "thin";
+  const bd = { none: 0, thin: 0.35, medium: 0.7, thick: 1.2 }[bdKey];
+  const bgKey = secSt.bg ?? m.style.cardBg ?? "soft";
+  const bg = { soft: "var(--soft)", white: "#fff", none: "transparent" }[bgKey];
+  const al = secSt.align ?? m.style.align ?? "start";
+  const jc = { start: "flex-start", center: "center", end: "flex-end" }[al];
+  const fit = secSt.fit ?? m.style.fit ?? "contain";
+  const cstyle = `--bd:${bd}mm;--bds:${m.style.cardBorderStyle === "dashed" ? "dashed" : "solid"};--cbg:${bg};--al:${al};--jc:${jc};--fit:${fit}`;
   const name = sh.name ? `<div class="kt-name">${esc(it.name)}</div>` : "";
   const T = TXT[m.lang];
   const info = [
     sh.sku && it.sku ? `${T.sku} <b>${esc(it.sku)}</b>` : sh.sku ? "&nbsp;" : "",
     sh.qty ? `${T.stock} <b>${typeof it.stock === "number" ? `<bdi dir="ltr">${it.stock.toLocaleString(LOCALE[m.lang])}</bdi>${sh.unit && it.unit ? " " + esc(it.unit) : ""}` : "—"}</b>` : "",
     sh.cost ? `${T.cost} <b>${typeof it.cost === "number" ? `<bdi dir="ltr">${fmtPrice(it.cost, m.lang)}</bdi> ${esc(m.currency)}` : "—"}</b>` : "",
+    sh.desc ? (it.note ? `<span class="kt-note">${esc(it.note)}</span>` : "&nbsp;") : "",
   ].filter(Boolean).map((x) => `<div class="kt-info">${x}</div>`).join("");
-  if (m.interactive) return `<div class="kt-card kt-dnd" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${price}${info}<button type="button" class="kt-x" data-act="hide" aria-label="${esc(HIDE[m.lang])}" title="${esc(HIDE[m.lang])}">✕</button></div>`;
-  return `<div class="kt-card">${img}${name}${price}${info}</div>`;
+  if (m.interactive) return `<div class="kt-card kt-dnd" style="${cstyle}" data-pid="${esc(it.id)}" data-sec="${esc(key ?? "")}">${img}${name}${price}${info}<button type="button" class="kt-x" data-act="hide" aria-label="${esc(HIDE[m.lang])}" title="${esc(HIDE[m.lang])}">✕</button></div>`;
+  return `<div class="kt-card" style="${cstyle}">${img}${name}${price}${info}</div>`;
 }
 
 function block(b: PageBlock, m: CatalogueMeta) {
   const t = TXT[m.lang];
+  if (b.kind === "group") return `<div class="kt-group"><span class="bar"></span><h1>${esc(catLabel(b.name, m.lang))}</h1></div>`;
   if (b.kind === "heading") {
     const no = String(b.index).padStart(2, "0");
-    return `<div class="kt-head${m.interactive ? " kt-dnd-h" : ""}"${m.interactive ? ` data-sec="${esc(b.key ?? "")}"` : ""}><div class="no">${no}</div><div class="tt"><h2>${esc(catLabel(b.category, m.lang))}</h2><div class="ct">${b.count} ${t.products}</div></div><div class="rule"></div></div>`;
+    return `<div class="kt-head${b.sub ? " sub" : ""}${m.interactive ? " kt-dnd-h" : ""}"${m.interactive ? ` data-sec="${esc(b.key ?? "")}"` : ""}><div class="no">${no}</div><div class="tt"><h2>${esc(catLabel(b.category, m.lang))}</h2><div class="ct">${b.count} ${t.products}</div></div><div class="rule"></div></div>`;
   }
   if (b.kind === "continued") return `<div class="kt-cont">${esc(catLabel(b.category, m.lang))} <i>— ${t.cont}</i></div>`;
   const part = b.items.length < (m.geo?.cols ?? b.items.length);
@@ -185,7 +204,7 @@ export function renderPages(pages: CataloguePage[], m: CatalogueMeta): string[] 
     // the last page is closed with a branded panel when it would otherwise end half empty (never in the interactive preview)
     const end = i === pages.length - 1 && p.fill < 0.88
       ? `<div class="kt-end"><div class="a">${esc(t.thanks)}</div><div class="b">${esc(t.reach)}</div>${ctc ? `<div class="c">${ctc}</div>` : ""}<div class="b">${esc(m.companyName)}</div></div>` : "";
-    out.push(`<section class="kt-page"><div class="kt-run"><b>${esc(m.companyName)}</b><span>${esc(runTitle)}</span></div>
+    out.push(`<section class="kt-page"${m.interactive && p.id !== undefined ? ` data-mpage="${esc(p.id)}"` : ""}><div class="kt-run"><b>${esc(m.companyName)}</b><span>${esc(runTitle)}${p.name ? ` · ${esc(p.name)}${p.cont ? " …" : ""}` : ""}</span></div>
     <div class="kt-body" style="--rs:${p.scale.toFixed(4)}">${p.blocks.map((b) => block(b, m)).join("")}${end}</div>
     <div class="kt-foot"><span>${esc((m.style.footer || "").trim() || m.companyName)}</span><span class="n"><bdi dir="ltr">${i + (withCover ? 2 : 1)} / ${total}</bdi></span></div></section>`);
   });

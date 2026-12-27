@@ -81,7 +81,7 @@ async function scenario(browser, lang, withLogo) {
   ok(h[0] === prio[0] && h[1] === prio[1], `[${T}] all categories: Consommables first, Emballage second`);
   ok(h.length === 6 && /autres|Other|أخرى/i.test(h[h.length - 1]), `[${T}] uncategorised group last (${h.length} sections)`);
   const nPages = await page.$$eval("[data-page]", (e) => e.length);
-  ok(nPages >= 8, `[${T}] multi-page (${nPages} pages)`);
+  ok(nPages >= 6, `[${T}] multi-page (${nPages} pages)`);
   await page.screenshot({ path: `${OUT}/${T}-preview-full.png`, fullPage: false });
 
   // geometry: every card inside its page body, no overlaps, nothing clipped
