@@ -2,7 +2,7 @@
 // Needs /tmp/logo.jpg-like assets? No: self-contained synthetic images below.
 const { chromium } = require("playwright"); const fs=require("fs");
 const lang="fr", BASE=process.env.BASE||"http://localhost:5199";
-(async()=>{const b=await chromium.launch();const page=await (await b.newContext({viewport:{width:1500,height:1000},acceptDownloads:true})).newPage();
+(async()=>{const b=await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });const page=await (await b.newContext({viewport:{width:1500,height:1000},acceptDownloads:true})).newPage();
 page.on("pageerror",e=>console.log("PAGEERR",e.message.slice(0,150)));
 await page.goto(BASE+"/auth");
 await page.evaluate(async({lang})=>{
