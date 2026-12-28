@@ -114,6 +114,10 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/business-reports.e2e.cjs
+      - name: Catalogue second price and lone-tail merge
+        if: always()
+        shell: bash
+        run: node e2e/catalogue-price2-tail.e2e.cjs
       - name: Multiple catalogues, page breaks, footer
         if: always()
         shell: bash

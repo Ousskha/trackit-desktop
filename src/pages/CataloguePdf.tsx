@@ -542,13 +542,25 @@ export default function CataloguePdf() {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-testid="cat-show">
           <span className="text-muted-foreground">{dx.show}</span>
-          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id], ["desc", cp.desc]] as const).map(([k, label]) => (
+          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id], ["desc", cp.desc], ["price2", cp.p2]] as const).map(([k, label]) => (
             <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k] ?? k === "id"} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
           ))}
           <span className="inline-flex items-center gap-2 flex-wrap" data-testid="cat-presets"><span className="text-muted-foreground">{px.preset}</span>
             <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-customer" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true } })}>{px.pCustomer}</Button>
             <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-min" onClick={() => setStyle({ show: { image: true, name: true, price: false, unit: false, qty: false, cost: false, sku: false, id: false } })}>{px.pMin}</Button>
             <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-internal" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: true, cost: true, sku: true, id: true } })}>{px.pInternal}</Button></span>
+          {style.show.price2 && (
+            <span className="basis-full inline-flex flex-wrap items-center gap-2 rounded-lg border border-border px-2 py-1.5" data-testid="cat-p2">
+              <span className="text-muted-foreground">{cp.p2pct}</span>
+              <input data-testid="cat-p2-pct" type="number" step="0.5" min={-90} max={500} className="h-8 w-20 rounded-md border border-input bg-background px-2" value={style.p2Pct ?? 10} onChange={(e) => setStyle({ p2Pct: Number(e.target.value) })} />
+              <span className="text-muted-foreground">{cp.p2style}</span>
+              <select data-testid="cat-p2-style" className="h-8 rounded-md border border-input bg-background px-2" value={style.p2Style || "stacked"} onChange={(e) => setStyle({ p2Style: e.target.value as "stacked" })}>
+                {(["stacked", "inline", "badge", "strike"] as const).map((k) => <option key={k} value={k}>{cp[("p2" + k) as "p2stacked"]}</option>)}
+              </select>
+              <input data-testid="cat-p2-label" maxLength={200} placeholder={cp.p2label} className="h-8 w-40 rounded-md border border-input bg-background px-2" value={style.p2Label || ""} onChange={(e) => setStyle({ p2Label: e.target.value })} />
+            </span>
+          )}
+          <label className="inline-flex items-center gap-1.5 cursor-pointer basis-full"><input type="checkbox" data-testid="cat-merge-tail" checked={style.mergeTail !== false} onChange={(e) => setStyle({ mergeTail: e.target.checked })} />{cp.mergeTail}</label>
           {style.show.cost && <span className="basis-full text-xs text-destructive" data-testid="cat-cost-warn">{px.costWarn}</span>}
           <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid="cat-cover" checked={style.cover} onChange={(e) => setStyle({ cover: e.target.checked })} />{dx.cover}</label>
         </div>

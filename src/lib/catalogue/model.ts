@@ -233,15 +233,21 @@ export type CatalogueStyle = {
   fit?: "contain" | "cover";
   imageRatio?: "square" | "tall" | "wide";
   cardPad?: "s" | "m" | "l";
+  /** Optional second price = selling price x (1 + p2Pct/100). Negative = discount. */
+  p2Pct?: number;
+  p2Style?: "stacked" | "inline" | "badge" | "strike";
+  p2Label?: string;
+  /** A lone last product of a section joins the previous row (smaller cards) instead of starting a new page. */
+  mergeTail?: boolean;
   /** Page side margins. */
   margin?: "s" | "m" | "l";
   nameSize?: "s" | "m" | "l";
   priceSize?: "s" | "m" | "l";
-  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean; desc?: boolean; cat?: boolean };
+  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean; desc?: boolean; cat?: boolean; price2?: boolean };
 };
 
 export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
-  title: "", subtitle: "", footer: "", cardBorder: "thin", cardBorderStyle: "solid", cardBg: "soft", align: "start", fit: "contain", imageRatio: "square", cardPad: "m", margin: "m", nameSize: "m", priceSize: "m", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
+  title: "", subtitle: "", footer: "", cardBorder: "thin", cardBorderStyle: "solid", cardBg: "soft", align: "start", fit: "contain", imageRatio: "square", cardPad: "m", margin: "m", p2Pct: 10, p2Style: "stacked", p2Label: "", mergeTail: true, nameSize: "m", priceSize: "m", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
   spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true, desc: false, cat: false },
 };
 
@@ -259,7 +265,7 @@ export type Geo = {
   w: number; h: number; marginX: number; top: number; bottom: number; contentH: number;
   cols: number; gap: number; cardW: number; imgH: number; nameH: number; priceH: number;
   rowH: number; rowGap: number; headingH: number; contH: number; nameFont: number; priceFont: number; smallFont: number;
-  showImage: boolean; showName: boolean; showPrice: boolean; padMm: number; infoH: number; minScale: number; maxScale: number;
+  showImage: boolean; showName: boolean; showPrice: boolean; mergeTail: boolean; padMm: number; infoH: number; minScale: number; maxScale: number;
 };
 
 export function geometry(style: CatalogueStyle = {}): Geo {
@@ -279,7 +285,8 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   const smallFont = Math.max(2.2, nameFont * 0.8);
   const imgH = st.show.image ? cardW * ir : 0;
   const nameH = st.show.name ? nameFont * 1.5 * 2 + 1.5 : 0;
-  const priceH = st.show.price ? priceFont * 1.5 + 0.6 : 0;
+  const p2Stack = !!(st.show.price && st.show.price2 && st.p2Style === "stacked");
+  const priceH = st.show.price ? priceFont * 1.5 + 0.6 + (p2Stack ? priceFont * 0.85 : 0) : 0;
   const infoLines = (st.show.qty ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0) + (st.show.desc ? 1 : 0) + (st.show.cat ? 1 : 0);
   const infoH = infoLines ? infoLines * smallFont * 1.45 + 1.2 : 0;
   const padMm = { s: 0.8, m: 1.6, l: 2.6 }[st.cardPad];
@@ -289,7 +296,7 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   return {
     w, h, marginX, top, bottom, contentH: h - top - bottom, cols: st.cols, gap, cardW, imgH, nameH, priceH, rowH, rowGap,
     headingH: 20, contH: 11, nameFont, priceFont, smallFont,
-    showImage: st.show.image, showName: st.show.name, showPrice: st.show.price, padMm, infoH, minScale, maxScale: imgH ? 1.28 : 1,
+    showImage: st.show.image, showName: st.show.name, showPrice: st.show.price, mergeTail: st.mergeTail !== false, padMm, infoH, minScale, maxScale: imgH ? 1.28 : 1,
   };
 }
 
@@ -354,6 +361,13 @@ function paginateWith(sections: CatalogueSection[], geo: Geo, breakBefore: strin
         // widow rule: never leave a single row alone on the next page. Squeeze this page a little more,
         // or hand the last row of this section over so that the next page starts with two rows.
         // The order of the products is never changed — only where the page boundary falls.
+        const tail = s.items.length - i;
+        const prevRow = cur[cur.length - 1];
+        if (geo.mergeTail && remaining === 1 && tail === 1 && geo.cols >= 2 && rowsHere >= 1 && prevRow && prevRow.kind === "row" && prevRow.key === s.key && prevRow.items.length === geo.cols) {
+          // the last product(s) of the section join the previous row (narrower cards) instead of being pushed alone to a new page; order unchanged
+          prevRow.items = [...prevRow.items, ...s.items.slice(i)];
+          break;
+        }
         if (remaining === 1 && fits(fixed, rows + 1, RELAXED)) { floor = RELAXED; }
         else {
           if (remaining === 1 && rowsHere >= 2) {

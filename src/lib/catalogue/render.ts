@@ -86,6 +86,16 @@ export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
 .kt-price{flex:none;display:flex;align-items:baseline;justify-content:var(--jc,flex-start);gap:1.2mm;white-space:nowrap;overflow:hidden;padding:0 1mm;height:${g.priceH}mm}
 .kt-price b{font-size:${g.priceFont}mm;font-weight:800;color:var(--deep)}
 .kt-price span{font-size:${g.priceFont * 0.7}mm;color:var(--deep);font-weight:700}
+.kt-price.st{flex-direction:column;align-items:var(--jc,flex-start);justify-content:flex-start;gap:0}
+.kt-p1{display:flex;align-items:baseline;gap:1.2mm;white-space:nowrap;max-width:100%;overflow:hidden}
+.kt-p2{flex:none;max-width:100%;font-size:${g.priceFont * 0.62}mm;color:var(--muted);font-weight:700;overflow:hidden;white-space:nowrap}
+.kt-p2 b{font-size:inherit;font-weight:700;color:var(--ink)}
+.kt-p2 span{font-size:inherit}
+.kt-p2 i,.p2i i{font-style:normal;font-size:.85em;color:var(--muted)}
+.p2i{font-size:${g.smallFont}mm;color:var(--ink);font-weight:700}
+.p2i b{font-size:inherit;color:var(--ink)}
+.p2b{background:var(--deep);color:#fff;border-radius:3mm;padding:.2mm 1.6mm;font-size:${g.smallFont}mm;font-weight:700}
+.p2s{font-size:${g.smallFont}mm;color:var(--muted);text-decoration:line-through;margin-inline-end:.4mm}
 .kt-price em{font-style:normal;font-size:${g.smallFont}mm;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .kt-info{flex:none;padding:0 1mm;font-size:${g.smallFont}mm;line-height:1.45;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:var(--al,start)}
 .kt-info b{color:var(--ink);font-weight:700}
@@ -126,8 +136,12 @@ function card(it: { id?: number | string; name: string; image?: string; unit?: s
   const img = !sh.image ? "" : it.image
     ? `<div class="kt-img">${idChip}<img src="${esc(it.image)}" alt="" draggable="false"></div>`
     : `<div class="kt-img ph">${idChip}${PLACEHOLDER}</div>`;
-  const price = !sh.price ? "" : `<div class="kt-price">${it.price
-    ? `<b>${fmtPrice(it.price, m.lang)}</b><span>${esc(m.currency)}</span>${sh.unit && it.unit ? `<em>/ ${esc(it.unit)}</em>` : ""}`
+  const pct = Number(m.style.p2Pct) || 0, p2s = m.style.p2Style || "stacked";
+  const p2v = it.price ? Math.round(it.price * (1 + pct / 100) * 100) / 100 : 0;
+  const p2lab = (m.style.p2Label || "").trim() || `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}%`;
+  const p2 = sh.price2 && it.price ? { stacked: `<div class="kt-p2"><i>${esc(p2lab)}</i> <b>${fmtPrice(p2v, m.lang)}</b> <span>${esc(m.currency)}</span></div>`, inline: `<span class="p2i"><i>${esc(p2lab)}</i> <b>${fmtPrice(p2v, m.lang)}</b></span>`, badge: `<span class="p2b">${esc(p2lab)} · ${fmtPrice(p2v, m.lang)}</span>`, strike: `<s class="p2s">${fmtPrice(p2v, m.lang)}</s>` }[p2s] : "";
+  const price = !sh.price ? "" : `<div class="kt-price${p2s === "stacked" && p2 ? " st" : ""}">${it.price
+    ? (p2s === "stacked" && p2 ? `<div class="kt-p1">` : "") + `${p2s === "strike" ? p2 : ""}<b>${fmtPrice(it.price, m.lang)}</b><span>${esc(m.currency)}</span>${sh.unit && it.unit ? `<em>/ ${esc(it.unit)}</em>` : ""}${p2s === "inline" || p2s === "badge" ? p2 : ""}` + (p2s === "stacked" && p2 ? `</div>${p2}` : "")
     : `<b>${TXT[m.lang].noPrice}</b>`}</div>`;
   const secSt = (key !== undefined && m.sectionStyle?.[key]) || {};
   const bdKey = secSt.border ?? m.style.cardBorder ?? "thin";
@@ -160,7 +174,8 @@ function block(b: PageBlock, m: CatalogueMeta) {
   }
   if (b.kind === "continued") return `<div class="kt-cont">${esc(catLabel(b.category, m.lang))} <i>— ${t.cont}</i></div>`;
   const part = b.items.length < (m.geo?.cols ?? b.items.length);
-  return `<div class="kt-row${part ? " part" : ""}">${b.items.map((i) => card(i, m, b.key)).join("")}</div>`;
+  const over = b.items.length > m.geo.cols ? ` style="grid-template-columns:repeat(${b.items.length},1fr)"` : "";
+  return `<div class="kt-row${part ? " part" : ""}"${over}>${b.items.map((i) => card(i, m, b.key)).join("")}</div>`;
 }
 
 const ICON = {
