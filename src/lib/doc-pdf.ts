@@ -170,6 +170,17 @@ async function rasterize(doc: Document, body: HTMLElement, widthPx: number, heig
  * Renders the printable document to a real PDF Blob.
  * Pass `source` to reuse an iframe that already displays the document.
  */
+
+/** "page / total" under the content of a multi-page document (the only live text in an otherwise rasterised PDF). */
+function stampPageNumbers(pdf: any, widthMm: number, heightMm: number) {
+  const n = pdf.getNumberOfPages();
+  if (n < 2) return;
+  pdf.setFontSize(7);
+  pdf.setTextColor(120, 120, 120);
+  for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.text(`${i} / ${n}`, widthMm / 2, heightMm - 3.5, { align: "center" }); }
+}
+const FOOT_MM = 7;
+
 export async function renderDocumentPdfBlob(
   payload: InvoicePreviewPayload,
   source?: Document,
@@ -211,10 +222,12 @@ export async function renderDocumentPdfBlob(
       const headTop = headRect ? Math.max(0, Math.round((headRect.top - bodyRect.top) * cssToCanvas)) : 0;
       const headHeight = headRect ? Math.max(0, Math.round(headRect.height * cssToCanvas)) : 0;
       const ranges: Array<{ start: number; end: number; repeatHead: boolean }> = [];
+      // multi-page documents keep a footer strip free for the page number
+      const footPx = contentHeight > pageHeightPx ? Math.round(FOOT_MM * pxPerMm) : 0;
       let start = 0;
       while (start < contentHeight - 4) {
         const repeatHead = start > 0 && headHeight > 0;
-        const available = pageHeightPx - (repeatHead ? headHeight : 0);
+        const available = pageHeightPx - footPx - (repeatHead ? headHeight : 0);
         const idealEnd = Math.min(contentHeight, start + available);
         const safeBottoms = rowBottoms.filter((bottom) => bottom > start && bottom <= idealEnd);
         // Only move the break up to a table row when the content really
@@ -249,6 +262,7 @@ export async function renderDocumentPdfBlob(
         if (i > 0) pdf.addPage([widthMm, payload.heightMm], "portrait");
         pdf.addImage(slice.toDataURL("image/png"), "PNG", 0, 0, widthMm, payload.heightMm, undefined, "MEDIUM");
       }
+      stampPageNumbers(pdf, widthMm, payload.heightMm);
       return pdf.output("blob");
     }
 
@@ -316,14 +330,15 @@ async function renderLargeDocument(a: {
   const cs = doc.defaultView?.getComputedStyle(body);
   const padTop = parseFloat(cs?.paddingTop || "0") || 0;
   const padBottom = parseFloat(cs?.paddingBottom || "0") || 0;
-  let limit = pageCss - padBottom;
+  const foot = Math.round(pxOfMm(FOOT_MM));
+  let limit = pageCss - padBottom - foot;
   while (from < rows.length) {
     let to = from;
     while (to < rows.length && bottoms[to] <= limit) to++;
     if (to === from) to = from + 1;
     ranges.push([from, to]);
     if (to >= rows.length) break;
-    limit = bottoms[to - 1] + (pageCss - headH - padTop - padBottom);
+    limit = bottoms[to - 1] + (pageCss - headH - padTop - padBottom - foot);
     from = to;
   }
 
@@ -346,5 +361,6 @@ async function renderLargeDocument(a: {
     if (i > 0) pdf.addPage([widthMm, heightMm], "portrait");
     pdf.addImage(pageCanvas.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, widthMm, heightMm, undefined, "FAST");
   }
+  stampPageNumbers(pdf, widthMm, heightMm);
   return pdf.output("blob");
 }

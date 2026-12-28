@@ -16,7 +16,7 @@ const pagePayload = (html: string, lang: CatLang, title: string, g: Geo, theme: 
 });
 
 /**
- * Real PDF, one rasterised A4 page at a time (3x → ~290 dpi, print quality).
+ * Real PDF, one rasterised A4 page at a time (2.5x → ~240 dpi, print quality).
  * Only one page is ever in memory, so very large catalogues stay light.
  */
 export async function renderCataloguePdf(
@@ -36,9 +36,9 @@ export async function renderCataloguePdf(
     const { doc, cleanup } = await mountHiddenDocument(pagePayload(pages[i], lang, title, g, theme));
     try {
       await settleDocument(doc);
-      const canvas = await foreignObjectCanvas(doc, wPx, hPx, 3);
+      const canvas = await foreignObjectCanvas(doc, wPx, hPx, 2.5);
       if (i > 0) pdf.addPage([g.w, g.h], g.w > g.h ? "landscape" : "portrait");
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.93), "JPEG", 0, 0, g.w, g.h, undefined, "FAST");
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.85), "JPEG", 0, 0, g.w, g.h, undefined, "FAST");
     } finally {
       cleanup();
     }

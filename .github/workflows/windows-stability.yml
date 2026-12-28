@@ -118,6 +118,18 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-price2-tail.e2e.cjs
+      - name: Backup and restore round trip (clean context)
+        if: always()
+        shell: bash
+        run: node e2e/backup-roundtrip.e2e.cjs
+      - name: Long financial report PDF
+        if: always()
+        shell: bash
+        run: node e2e/report-pdf-long.e2e.cjs
+      - name: Catalogue performance (500 / 2000 / 5000 products)
+        if: always()
+        shell: bash
+        run: node e2e/perf-catalogue.e2e.cjs
       - name: Multiple catalogues, page breaks, footer
         if: always()
         shell: bash

@@ -125,6 +125,15 @@ const num = (s) => parseFloat(String(s).replace(/[^0-9.\-]/g, ""));
     if (lang === "ar") { const lat = (t2.match(/[A-Za-z]{2,}/g) || []).filter((w) => !/^(DH|MAD|Test|Co|Alice|Bob|Carol|SupA|SupB|Oil|Box|Rice|Food|Packaging|pcs|kg|L|Rent|wrong|invoice|count|other)$/.test(w)); ok(lat.length === 0, `[ar] ${k}/${mode}: no Latin UI text${lat.length ? " — " + [...new Set(lat)].slice(0, 8) : ""}`); }
     else { const en = t2.match(/\b(Summary|Detailed|Customer receivables|Supplier payables|Received from customers|Stock valuation|Original amount|Best-selling|Cancelled invoices|Accounting reversal)\b/); ok(!en, `[fr] ${k}/${mode}: no English labels${en ? " — " + en[0] : ""}`); }
   }
+  // ---- administrative activity (CRUD) never leaks into commercial reports
+  const kBefore = { m: (await T("movements", {})).k["Count"], sales: JSON.stringify((await T("sales", {})).k), pay: JSON.stringify((await T("payments", {})).k), val: JSON.stringify((await T("valuation", {})).k) };
+  await page.evaluate(async () => { const { db } = await import("/src/lib/db.ts"); const p = (await db.products.toArray())[0]; await db.products.update(p.id, { name: p.name, category: "Renamed category" }); await db.products.add({ name: "Brand new product", category: "New cat", stock: 0, unit: "kg", createdAt: 9 }); for (const a of ["product_add", "product_edit", "category_rename", "settings_edit"]) await db.activity.add({ action: a, details: "ADMIN-ONLY-MARKER", userName: "A", date: Date.now() }); });
+  const kAfter = { m: (await T("movements", {})).k["Count"], sales: JSON.stringify((await T("sales", {})).k), pay: JSON.stringify((await T("payments", {})).k) };
+  ok(kBefore.m === kAfter.m && kBefore.sales === kAfter.sales && kBefore.pay === kAfter.pay, "adding/editing products and categories creates no stock movement, sale or payment in the reports");
+  let leak = false; for (const k of ["sales", "purchases", "movements", "payments", "debts", "returns", "valuation", "profit", "expenses"]) if (/ADMIN-ONLY-MARKER|product_edit|category_rename/.test((await T(k, {})).html)) leak = true;
+  ok(!leak, "audit-log entries never appear in any commercial report");
+  ok(Number((await T("valuation", {})).k["Count"]) === 4, "stock valuation lists the new product (an inventory fact) but as a product, not as a movement");
+
   // ---- Builder UI: modes, sort, saved configurations
   await page.goto(BASE + "/profits"); await page.waitForTimeout(1200);
   await page.getByRole("button", { name: "PDF" }).first().click(); await page.waitForTimeout(600);
