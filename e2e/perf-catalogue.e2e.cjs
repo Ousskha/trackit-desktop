@@ -42,7 +42,7 @@ const SIZES = (process.env.PERF_SIZES || "500,2000,5000").split(",").map(Number)
     const tr = Date.now(); await page.goto(BASE + "/product-report"); await page.waitForSelector("[data-testid=pr-preview] .kt-page", { timeout: 120000 }); const reportMs = Date.now() - tr;
     // PDF (rasterised): measure for the first run only up to 2000 to keep CI bounded
     let pdfMs = null, pdfPages = null, pdfMB = null;
-    if (N <= 2000) {
+    if (N <= Number(process.env.PERF_PDF_MAX || 2000)) {
       await page.goto(BASE + "/catalogue-pdf"); await page.waitForSelector("[data-testid=cat-preview] .kt-page", { timeout: 120000 });
       const tp = Date.now(); const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 540000 }), page.getByTestId("cat-pdf").click()]);
       await dl.saveAs("/tmp/perf.pdf"); pdfMs = Date.now() - tp; const buf = require("fs").readFileSync("/tmp/perf.pdf"); pdfMB = +(buf.length / 1048576).toFixed(1); pdfPages = (buf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;

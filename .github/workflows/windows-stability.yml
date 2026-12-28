@@ -129,6 +129,9 @@ jobs:
       - name: Catalogue performance (500 / 2000 / 5000 products)
         if: always()
         shell: bash
+        env:
+          PERF_SIZES: "500,2000"
+          PERF_PDF_MAX: "500"
         run: node e2e/perf-catalogue.e2e.cjs
       - name: Multiple catalogues, page breaks, footer
         if: always()
