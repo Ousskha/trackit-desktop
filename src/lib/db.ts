@@ -316,6 +316,12 @@ export interface ActivityEntry {
   date: number;
 }
 
+/** A saved report builder configuration (dates are stored as a preset or as the typed custom range). */
+export interface SavedBusinessReport {
+  id: string; name: string; kind: string; preset: string; from: string; to: string; mode: "summary" | "detailed"; sort: string;
+  customer: string; supplier: string; product: string; category: string; method: string; status: string; direction: string; invoice: string; stock: string; photos: boolean;
+}
+
 export interface Settings {
   id?: number;
   /** Catalogue PDF: manual section/product order, custom sections, exclusions (see lib/catalogue/model). */
@@ -323,6 +329,8 @@ export interface Settings {
   /** Independent saved catalogues (each with its own layout/style/language). Non-indexed settings fields: no schema change. */
   catalogues?: import("./catalogue/store").SavedCatalogue[];
   activeCatalogueId?: string;
+  /** Saved business-report configurations (non-indexed settings field: no schema change). */
+  businessReports?: SavedBusinessReport[];
   /** Saved product-report configurations (non-indexed settings field: no schema change). */
   productReports?: import("./catalogue/product-report").SavedProductReport[];
   companyName: string;

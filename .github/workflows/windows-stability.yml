@@ -110,6 +110,10 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/product-report.e2e.cjs
+      - name: Business reports (debts, payments, valuation, summary/detailed, saved configs)
+        if: always()
+        shell: bash
+        run: node e2e/business-reports.e2e.cjs
       - name: Multiple catalogues, page breaks, footer
         if: always()
         shell: bash
