@@ -21,6 +21,8 @@ export type CatalogueMeta = {
   dateLabel: string;
   totalProducts: number;
   totalCategories: number;
+  /** Default low-stock limit (settings) for products without their own limit. */
+  lowDefault?: number;
   /** Product photos for the cover collage (selected products, spread over the sections). */
   collage?: string[];
   /** Page geometry (used to centre incomplete rows). */
@@ -37,6 +39,7 @@ const TXT: Record<CatLang, Record<string, string>> = {
   fr: { catalogue: "Catalogue produits", products: "produits", categories: "catégories", uncategorized: "Autres produits", cont: "suite", page: "Page", of: "sur", noPrice: "—", stock: "Stock", cost: "Achat", cat: "Catégorie", sku: "Réf.", thanks: "Merci de votre confiance", reach: "Commandes & renseignements" },
   en: { catalogue: "Product catalogue", products: "products", categories: "categories", uncategorized: "Other products", cont: "continued", page: "Page", of: "of", noPrice: "—", stock: "Stock", cost: "Cost", cat: "Category", sku: "SKU", thanks: "Thank you for your trust", reach: "Orders & enquiries" },
 };
+const LOWT: Record<CatLang, { low: string; out: string }> = { ar: { low: "مخزون ضعيف", out: "نفد" }, fr: { low: "Stock bas", out: "Rupture" }, en: { low: "Low stock", out: "Out of stock" } };
 const HIDE: Record<CatLang, string> = { ar: "إخفاء", fr: "Masquer", en: "Hide" };
 const MOVE: Record<CatLang, string> = { ar: "نقل: اضغط ثم اختر المكان، أو اسحب", fr: "Déplacer : touchez puis choisissez l'endroit, ou glissez", en: "Move: tap then choose the spot, or drag" };
 const GRIP = `<svg viewBox="0 0 12 12" width="60%" height="60%" aria-hidden="true"><g fill="currentColor"><circle cx="3.5" cy="2.5" r="1.2"/><circle cx="8.5" cy="2.5" r="1.2"/><circle cx="3.5" cy="6" r="1.2"/><circle cx="8.5" cy="6" r="1.2"/><circle cx="3.5" cy="9.5" r="1.2"/><circle cx="8.5" cy="9.5" r="1.2"/></g></svg>`;
@@ -86,6 +89,9 @@ export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
 .kt-img.ph svg{width:30%;height:30%}
 .kt-id,.kt-qty{position:absolute;top:1.4mm;min-width:6mm;height:5mm;padding:0 1.6mm;border-radius:1.4mm;background:#fff;border:.3mm solid var(--line);font-size:${g.smallFont}mm;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;line-height:1}
 .kt-qty{inset-inline-start:1.4mm;color:var(--ink)}
+.kt-low{position:absolute;bottom:1.4mm;inset-inline-end:1.4mm;max-width:92%;padding:.5mm 1.8mm;border-radius:1.4mm;font-size:${g.smallFont}mm;font-weight:800;line-height:1.3;color:#fff;background:#d97706;white-space:nowrap;overflow:hidden}
+.kt-low.out{background:#b91c1c}
+.kt-info .kt-low{position:static;display:inline-block}
 .kt-id{top:auto;bottom:1.4mm;inset-inline-start:1.4mm}
 .kt-name{flex:none;padding:1.4mm 1mm 0;height:${g.nameH}mm;font-size:${g.nameFont}mm;font-weight:700;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;text-align:var(--al,start)}
 .kt-price{flex:none;display:flex;align-items:baseline;justify-content:var(--jc,flex-start);gap:1.2mm;white-space:nowrap;overflow:hidden;padding:0 1mm;height:${g.priceH}mm}
@@ -135,11 +141,13 @@ export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
 
 const PLACEHOLDER = `<svg viewBox="0 0 48 48" fill="none" stroke="#b9b2a4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M24 5 41 14v20L24 43 7 34V14z"/><path d="M7 14l17 9 17-9M24 23v20"/></svg>`;
 
-function card(it: { id?: number | string; name: string; image?: string; unit?: string; price: number; stock?: number; cost?: number; sku?: string; category?: string }, m: CatalogueMeta, key?: string) {
+function card(it: { id?: number | string; name: string; image?: string; unit?: string; price: number; stock?: number; cost?: number; sku?: string; category?: string; lowAt?: number }, m: CatalogueMeta, key?: string) {
   const sh = m.style.show;
   // top corner of the photo, exactly like the in-app product card: the QUANTITY in stock. The internal product number is opt-in only.
   const qtyChip = sh.qty && typeof it.stock === "number" ? `<span class="kt-qty"><bdi dir="ltr">${it.stock.toLocaleString(LOCALE[m.lang])}</bdi></span>` : "";
-  const idChip = qtyChip + (sh.id === true && it.id !== undefined && it.id !== "" ? `<span class="kt-id"><bdi dir="ltr">${esc(it.id)}</bdi></span>` : "");
+  const lowState: "" | "low" | "out" = sh.low && typeof it.stock === "number" ? (it.stock <= 0 ? "out" : it.stock <= (it.lowAt ?? m.lowDefault ?? 5) ? "low" : "") : "";
+  const lowChip = lowState && sh.image ? `<span class="kt-low ${lowState}">${esc(LOWT[m.lang][lowState])}</span>` : "";
+  const idChip = lowChip + qtyChip + (sh.id === true && it.id !== undefined && it.id !== "" ? `<span class="kt-id"><bdi dir="ltr">${esc(it.id)}</bdi></span>` : "");
   const img = !sh.image ? "" : it.image
     ? `<div class="kt-img">${idChip}<img src="${esc(it.image)}" alt="" draggable="false"></div>`
     : `<div class="kt-img ph">${idChip}${PLACEHOLDER}</div>`;
@@ -165,6 +173,7 @@ function card(it: { id?: number | string; name: string; image?: string; unit?: s
     sh.sku && it.sku ? `${T.sku} <b>${esc(it.sku)}</b>` : sh.sku ? "&nbsp;" : "",
     sh.cat ? `${T.cat} <b>${it.category ? esc(catLabel(it.category, m.lang)) : "—"}</b>` : "",
     sh.qty && !sh.image ? `${T.stock} <b>${typeof it.stock === "number" ? `<bdi dir="ltr">${it.stock.toLocaleString(LOCALE[m.lang])}</bdi>${sh.unit && it.unit ? " " + esc(it.unit) : ""}` : "—"}</b>` : "",
+    lowState && !sh.image ? `<span class="kt-low ${lowState}">${esc(LOWT[m.lang][lowState])}</span>` : "",
     sh.cost ? `${T.cost} <b>${typeof it.cost === "number" ? `<bdi dir="ltr">${fmtPrice(it.cost, m.lang)}</bdi> ${esc(m.currency)}` : "—"}</b>` : "",
     sh.desc ? (it.note ? `<span class="kt-note">${esc(it.note)}</span>` : "&nbsp;") : "",
   ].filter(Boolean).map((x) => `<div class="kt-info">${x}</div>`).join("");

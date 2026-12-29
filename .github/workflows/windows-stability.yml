@@ -122,6 +122,14 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-tap-move.e2e.cjs
+      - name: Product report extras (low badge, percentage price, notes, PDF fidelity)
+        if: always()
+        shell: bash
+        run: node e2e/product-report-extras.e2e.cjs
+      - name: Tap-to-move and drag-and-drop coexist, low-stock badge
+        if: always()
+        shell: bash
+        run: node e2e/catalogue-move-coexist.e2e.cjs
       - name: Backup and restore round trip (clean context)
         if: always()
         shell: bash

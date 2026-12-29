@@ -365,7 +365,7 @@ export default function CataloguePdf() {
     companyName: (settings?.companyName || "").trim() || "Trackit",
     logo: settings?.logo || undefined,
     phone: settings?.phone, address: settings?.address, email: settings?.email,
-    currency: currencyFor(settings?.currency, docLang),
+    currency: currencyFor(settings?.currency, docLang), lowDefault: settings?.lowStockThreshold,
     dateLabel: new Date().toLocaleDateString(docLang === "ar" ? "ar-MA-u-nu-latn" : docLang === "fr" ? "fr-FR" : "en-GB", { month: "long", year: "numeric" }),
     totalProducts: sections.reduce((n, s) => n + s.items.length, 0),
     totalCategories: sections.length,
@@ -593,7 +593,7 @@ export default function CataloguePdf() {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-testid="cat-show">
           <span className="text-muted-foreground">{dx.show}</span>
-          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id], ["desc", cp.desc], ["price2", cp.p2]] as const).map(([k, label]) => (
+          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id], ["desc", cp.desc], ["price2", cp.p2], ["low", cp.lowBadge]] as const).map(([k, label]) => (
             <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k] ?? false} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
           ))}
           <span className="inline-flex items-center gap-2 flex-wrap" data-testid="cat-presets"><span className="text-muted-foreground">{px.preset}</span>

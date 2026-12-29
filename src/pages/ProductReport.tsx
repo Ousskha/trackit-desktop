@@ -12,7 +12,7 @@ import { geometry, resolveStyle, orderCategories } from "@/lib/catalogue/model";
 import { buildPages } from "@/lib/catalogue/pages";
 import { renderPages, wrapDoc, catalogueCss, type CatLang, type CatalogueMeta } from "@/lib/catalogue/render";
 import { coverCollage, currencyFor } from "@/lib/catalogue/meta";
-import { PRESETS, buildReportSections, defaultReport, deleteReport, presetConfig, reportStyle, saveReport, selectProducts, type ProductReportConfig, type SavedProductReport } from "@/lib/catalogue/product-report";
+import { PRESETS, applyFilters, buildReportSections, defaultReport, deleteReport, presetConfig, reportStyle, saveReport, selectProducts, type ProductReportConfig, type SavedProductReport } from "@/lib/catalogue/product-report";
 import { PR } from "@/locales/product-report";
 
 const mmPx = (mm: number) => (mm * 96) / 25.4;
@@ -33,6 +33,7 @@ export default function ProductReport() {
   const loaded = useRef(false);
   useEffect(() => { if (settings && !loaded.current) { loaded.current = true; setSaved(settings.productReports || []); } }, [settings]);
 
+  const mergeCfg = (c: ProductReportConfig): ProductReportConfig => { const d = defaultReport(); return { ...d, ...structuredClone(c), show: { ...d.show, ...c.show }, style: { ...d.style, ...c.style }, notes: { ...(c.notes || {}) } }; };
   const patch = (p: Partial<ProductReportConfig>) => setCfg((c) => ({ ...c, ...p }));
   const patchShow = (k: keyof ProductReportConfig["show"], v: boolean) => setCfg((c) => ({ ...c, show: { ...c.show, [k]: v } }));
   const patchStyle = (p: Partial<ProductReportConfig["style"]>) => setCfg((c) => ({ ...c, style: { ...c.style, ...p } }));
@@ -52,7 +53,7 @@ export default function ProductReport() {
   const total = sections.reduce((n, s) => n + s.items.length, 0);
   const meta: CatalogueMeta = useMemo(() => ({
     lang: L, style, companyName: (settings?.companyName || "").trim() || "Trackit", logo: settings?.logo || undefined,
-    phone: settings?.phone, address: settings?.address, email: settings?.email, currency: currencyFor(settings?.currency, L),
+    phone: settings?.phone, address: settings?.address, email: settings?.email, currency: currencyFor(settings?.currency, L), lowDefault: settings?.lowStockThreshold,
     dateLabel: new Date().toLocaleDateString(L === "ar" ? "ar-MA-u-nu-latn" : L === "fr" ? "fr-FR" : "en-GB", { month: "long", year: "numeric" }),
     totalProducts: total, totalCategories: sections.length, collage: coverCollage(sections), geo,
   }), [L, style, settings, sections, geo, total]);
@@ -70,7 +71,7 @@ export default function ProductReport() {
   const onLoad = (id: string) => {
     setSavedId(id);
     if (id.startsWith("preset:")) { setCfg(presetConfig(id.slice(7))); setName(PRESETS.find((p) => p.id === id.slice(7))!.names[L]); return; }
-    const r = saved.find((s) => s.id === id); if (r) { setCfg(structuredClone(r.config)); setName(r.name); }
+    const r = saved.find((s) => s.id === id); if (r) { setCfg(mergeCfg(r.config)); setName(r.name); }
   };
   const onDelete = () => { if (savedId && !savedId.startsWith("preset:")) { persist(deleteReport(saved, savedId)); setSavedId(""); } };
 
@@ -87,6 +88,7 @@ export default function ProductReport() {
 
   const needle = search.trim().toLowerCase();
   const pickable = products.filter((p) => !needle || p.name.toLowerCase().includes(needle)).slice(0, 200);
+  const selectedList = useMemo(() => applyFilters(selectProducts(products, cfg), cfg, lowLimit), [products, cfg, settings]);
   const selectedCount = selectProducts(products, cfg).length;
   const num = (v: string) => (v === "" ? undefined : Number(v));
 
@@ -159,6 +161,29 @@ export default function ProductReport() {
               ))}
               <label className="flex items-center gap-2 col-span-2"><input type="checkbox" data-testid="pr-group" checked={cfg.groupByCategory} onChange={(e) => patch({ groupByCategory: e.target.checked })} />{x.group}</label>
             </div>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+              <label className="flex items-center gap-2"><input type="checkbox" data-testid="pr-show-low" checked={cfg.show.low} onChange={(e) => patchShow("low", e.target.checked)} />{x.lowB}</label>
+              <label className="flex items-center gap-2"><input type="checkbox" data-testid="pr-show-desc" checked={cfg.show.desc} onChange={(e) => patchShow("desc", e.target.checked)} />{x.descB}</label>
+              <label className="flex items-center gap-2 col-span-2"><input type="checkbox" data-testid="pr-p2" checked={cfg.p2} onChange={(e) => patch({ p2: e.target.checked })} />{x.p2}</label>
+            </div>
+            {cfg.p2 && (
+              <div className="flex flex-wrap items-center gap-2" data-testid="pr-p2-box">
+                <Input data-testid="pr-p2-pct" type="number" step="0.5" min={-90} max={500} className="w-20" value={cfg.style.p2Pct ?? 10} onChange={(e) => patchStyle({ p2Pct: Number(e.target.value) })} aria-label={x.p2pct} />
+                <select data-testid="pr-p2-style" className={sel} aria-label={x.p2style} value={cfg.style.p2Style || "stacked"} onChange={(e) => patchStyle({ p2Style: e.target.value as "stacked" })}>{(["stacked", "inline", "badge", "strike"] as const).map((k) => <option key={k} value={k}>{x.p2styles[k]}</option>)}</select>
+                <Input data-testid="pr-p2-label" maxLength={200} className="w-40" placeholder={x.p2label} value={cfg.style.p2Label || ""} onChange={(e) => patchStyle({ p2Label: e.target.value })} />
+              </div>
+            )}
+            {cfg.show.desc && (
+              <div className="space-y-1" data-testid="pr-notes">
+                <p className="text-xs text-muted-foreground">{x.notesHint}</p>
+                <div className="max-h-40 overflow-y-auto rounded-lg border border-border p-1.5 space-y-1">
+                  {selectedList.slice(0, 200).map((p) => (
+                    <label key={String(p.id)} className="flex items-center gap-2"><span className="w-28 truncate text-xs">{p.name}</span>
+                      <Input data-testid={`pr-note-${p.id}`} maxLength={200} value={cfg.notes[String(p.id)] || ""} onChange={(e) => patch({ notes: { ...cfg.notes, [String(p.id)]: e.target.value } })} /></label>
+                  ))}
+                </div>
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">{x.noDesc}</p>
           </section>
 

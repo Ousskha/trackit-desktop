@@ -19,6 +19,7 @@ export type CatalogueSourceProduct = {
   lastPurchasePrice?: number;
   stock?: number;
   barcode?: string;
+  minStock?: number;
 };
 
 export type CatalogueItem = {
@@ -32,6 +33,8 @@ export type CatalogueItem = {
   stock?: number;
   cost?: number;
   sku?: string;
+  /** Low-stock limit of this product (badge shown when show.low and stock <= limit). */
+  lowAt?: number;
   /** Category label (printed only when show.cat is on; used by product reports). */
   category?: string;
   /** Catalogue-only caption (never stored on the product). */
@@ -62,6 +65,7 @@ const extras = (p: CatalogueSourceProduct) => ({
   stock: typeof p.stock === "number" ? p.stock : undefined,
   cost: p.lastPurchasePrice ?? p.firstPurchasePrice ?? undefined,
   sku: (p.barcode || "").trim() || undefined,
+  lowAt: typeof p.minStock === "number" && p.minStock >= 0 ? p.minStock : undefined,
 });
 
 /* ---------------------------- category order ---------------------------- */
@@ -243,7 +247,7 @@ export type CatalogueStyle = {
   margin?: "s" | "m" | "l";
   nameSize?: "s" | "m" | "l";
   priceSize?: "s" | "m" | "l";
-  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean; desc?: boolean; cat?: boolean; price2?: boolean };
+  show?: { image?: boolean; name?: boolean; price?: boolean; unit?: boolean; qty?: boolean; cost?: boolean; sku?: boolean; id?: boolean; desc?: boolean; cat?: boolean; price2?: boolean; low?: boolean };
 };
 
 export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
@@ -287,7 +291,7 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   const nameH = st.show.name ? nameFont * 1.5 * 2 + 1.5 : 0;
   const p2Stack = !!(st.show.price && st.show.price2 && st.p2Style === "stacked");
   const priceH = st.show.price ? priceFont * 1.5 + 0.6 + (p2Stack ? priceFont * 0.85 : 0) : 0;
-  const infoLines = (st.show.qty && !st.show.image ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0) + (st.show.desc ? 1 : 0) + (st.show.cat ? 1 : 0);
+  const infoLines = (st.show.qty && !st.show.image ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0) + (st.show.desc ? 1 : 0) + (st.show.cat ? 1 : 0) + (st.show.low && !st.show.image ? 1 : 0);
   const infoH = infoLines ? infoLines * smallFont * 1.45 + 1.2 : 0;
   const padMm = { s: 0.8, m: 1.6, l: 2.6 }[st.cardPad];
   const rowH = imgH + nameH + infoH + priceH + (st.show.image ? 2 : 0) + 1 + (padMm - 1.6) * 2;

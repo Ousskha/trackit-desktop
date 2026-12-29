@@ -19,26 +19,30 @@ export type ProductReportConfig = {
   max?: number;
   stock: StockFilter;
   prices: PricesMode;
-  show: { image: boolean; name: boolean; sku: boolean; cat: boolean; unit: boolean; qty: boolean; desc: boolean };
+  show: { image: boolean; name: boolean; sku: boolean; cat: boolean; unit: boolean; qty: boolean; desc: boolean; low: boolean };
+  /** Optional second price = selling price x (1 + p2Pct/100), only when a selling price is shown. */
+  p2: boolean;
+  /** Report-only captions (productId -> text). The product database has no description field; these are stored in the saved configuration only. */
+  notes: Record<string, string>;
   /** One heading per category (true) or one flat list (false). */
   groupByCategory: boolean;
-  style: Pick<CatalogueStyle, "format" | "orientation" | "cols" | "imageSize" | "spacing" | "margin" | "cover" | "title" | "subtitle" | "footer">;
+  style: Pick<CatalogueStyle, "format" | "orientation" | "cols" | "imageSize" | "spacing" | "margin" | "cover" | "title" | "subtitle" | "footer" | "p2Pct" | "p2Style" | "p2Label">;
 };
 
 export type SavedProductReport = { id: string; name: string; config: ProductReportConfig; builtin?: boolean; updatedAt?: number };
 
 export const defaultReport = (): ProductReportConfig => ({
   mode: "all", categories: [], productIds: [], basis: "sale", stock: "all", prices: "sale",
-  show: { image: true, name: true, sku: false, cat: false, unit: true, qty: false },
+  show: { image: true, name: true, sku: false, cat: false, unit: true, qty: false, desc: false, low: false }, p2: false, notes: {},
   groupByCategory: true,
-  style: { format: "a4", orientation: "portrait", cols: 3, imageSize: "m", spacing: "normal", margin: "m", cover: false, title: "", subtitle: "", footer: "" },
+  style: { format: "a4", orientation: "portrait", cols: 3, imageSize: "m", spacing: "normal", margin: "m", cover: false, title: "", subtitle: "", footer: "", p2Pct: 10, p2Style: "stacked", p2Label: "" },
 });
 
 /** Ready-made configurations (always offered; the user's own are saved next to them). */
 export const PRESETS: { id: string; names: Record<"ar" | "fr" | "en", string>; patch: (c: ProductReportConfig) => ProductReportConfig }[] = [
   { id: "customer", names: { ar: "كتالوغ الأسعار للزبناء", fr: "Catalogue prix clients", en: "Customer price catalogue" }, patch: (c) => ({ ...c, prices: "sale", show: { ...c.show, qty: false, sku: false, cat: false }, style: { ...c.style, cover: true } }) },
-  { id: "internal", names: { ar: "لائحة المنتجات الداخلية", fr: "Liste produits interne", en: "Internal product list" }, patch: (c) => ({ ...c, prices: "both", show: { ...c.show, qty: true, sku: true, cat: true }, style: { ...c.style, cover: false, cols: 4 } }) },
-  { id: "stock", names: { ar: "لائحة المخزون", fr: "Liste de stock", en: "Stock list" }, patch: (c) => ({ ...c, prices: "none", show: { ...c.show, qty: true, sku: true, cat: false }, style: { ...c.style, cover: false, cols: 4 } }) },
+  { id: "internal", names: { ar: "لائحة المنتجات الداخلية", fr: "Liste produits interne", en: "Internal product list" }, patch: (c) => ({ ...c, prices: "both", show: { ...c.show, qty: true, sku: true, cat: true, low: true }, style: { ...c.style, cover: false, cols: 4 } }) },
+  { id: "stock", names: { ar: "لائحة المخزون", fr: "Liste de stock", en: "Stock list" }, patch: (c) => ({ ...c, prices: "none", show: { ...c.show, qty: true, sku: true, cat: false, low: true }, style: { ...c.style, cover: false, cols: 4 } }) },
   { id: "noprice", names: { ar: "كتالوغ بدون أسعار", fr: "Catalogue sans prix", en: "Catalogue without prices" }, patch: (c) => ({ ...c, prices: "none", show: { ...c.show, qty: false, sku: false }, style: { ...c.style, cover: true } }) },
   { id: "category", names: { ar: "كتالوغ فئات مختارة", fr: "Catalogue par catégories choisies", en: "Selected-category catalogue" }, patch: (c) => ({ ...c, mode: "categories", prices: "sale", style: { ...c.style, cover: true } }) },
 ];
@@ -84,14 +88,16 @@ export function applyFilters<T extends P>(list: T[], cfg: ProductReportConfig, l
 /** Sections for the shared catalogue renderer (alphabetical inside a category, category order as in the Catalogue). */
 export function buildReportSections<T extends P>(products: T[], cfg: ProductReportConfig, lowLimit: (p: T) => number, locale = "en"): CatalogueSection[] {
   const list = applyFilters(selectProducts(products, cfg), cfg, lowLimit);
-  const item = (p: T) => ({
+  const item = (p: T) => { const id = idOf(p); return {
     id: p.id ?? "", name: p.name, image: p.image, unit: p.unit,
     price: cfg.prices === "sale" || cfg.prices === "both" ? sellingPrice(p) : 0,
     stock: typeof p.stock === "number" ? p.stock : undefined,
     cost: costOf(p) || undefined,
     sku: (p.barcode || "").trim() || undefined,
     category: (p.category || "").trim(),
-  });
+    lowAt: lowLimit(p),
+    note: cfg.show.desc ? (cfg.notes?.[id] || undefined) : undefined,
+  }; };
   const byName = (a: T, b: T) => a.name.localeCompare(b.name, locale);
   if (!cfg.groupByCategory) return list.length ? [{ key: "all", category: "", items: [...list].sort(byName).map(item) }] : [];
   const groups = new Map<string, T[]>();
@@ -105,7 +111,7 @@ export function reportStyle(cfg: ProductReportConfig): CatalogueStyle {
   const cost = cfg.prices === "purchase" || cfg.prices === "both";
   return {
     ...cfg.style, theme: "orange",
-    show: { image: cfg.show.image, name: cfg.show.name, price: sale, cost, unit: cfg.show.unit, qty: cfg.show.qty, sku: cfg.show.sku, cat: cfg.show.cat, desc: false, id: false },
+    show: { image: cfg.show.image, name: cfg.show.name, price: sale, cost, unit: cfg.show.unit, qty: cfg.show.qty, sku: cfg.show.sku, cat: cfg.show.cat, desc: cfg.show.desc, id: false, low: cfg.show.low, price2: sale && cfg.p2 },
   };
 }
 
