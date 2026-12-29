@@ -248,7 +248,7 @@ export type CatalogueStyle = {
 
 export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
   title: "", subtitle: "", footer: "", cardBorder: "thin", cardBorderStyle: "solid", cardBg: "soft", align: "start", fit: "contain", imageRatio: "square", cardPad: "m", margin: "m", p2Pct: 10, p2Style: "stacked", p2Label: "", mergeTail: true, nameSize: "m", priceSize: "m", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
-  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true, desc: false, cat: false },
+  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: false, desc: false, cat: false },
 };
 
 export const resolveStyle = (s: CatalogueStyle = {}) => ({
@@ -287,7 +287,7 @@ export function geometry(style: CatalogueStyle = {}): Geo {
   const nameH = st.show.name ? nameFont * 1.5 * 2 + 1.5 : 0;
   const p2Stack = !!(st.show.price && st.show.price2 && st.p2Style === "stacked");
   const priceH = st.show.price ? priceFont * 1.5 + 0.6 + (p2Stack ? priceFont * 0.85 : 0) : 0;
-  const infoLines = (st.show.qty ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0) + (st.show.desc ? 1 : 0) + (st.show.cat ? 1 : 0);
+  const infoLines = (st.show.qty && !st.show.image ? 1 : 0) + (st.show.cost ? 1 : 0) + (st.show.sku ? 1 : 0) + (st.show.desc ? 1 : 0) + (st.show.cat ? 1 : 0);
   const infoH = infoLines ? infoLines * smallFont * 1.45 + 1.2 : 0;
   const padMm = { s: 0.8, m: 1.6, l: 2.6 }[st.cardPad];
   const rowH = imgH + nameH + infoH + priceH + (st.show.image ? 2 : 0) + 1 + (padMm - 1.6) * 2;

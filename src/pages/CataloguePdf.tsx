@@ -39,9 +39,16 @@ const PREVIEW_CSS = `
 .kt-dnd-h{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .kt-dnd:hover{outline:.5mm solid var(--accent)}
 .kt-dnd-h:hover{outline:.5mm dashed var(--accent)}
-.kt-x{position:absolute;top:1.2mm;inset-inline-end:1.2mm;width:6mm;height:6mm;border-radius:50%;border:0;background:rgba(31,36,48,.78);color:#fff;font-size:3.2mm;line-height:6mm;padding:0;cursor:pointer;opacity:0;z-index:3}
+.kt-mv{--hs:max(7mm,calc(38px / var(--sc,1)));width:var(--hs);height:var(--hs);border-radius:50%;border:0;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;cursor:grab;padding:0;touch-action:none;box-shadow:0 .4mm 1.2mm rgba(0,0,0,.35);z-index:4;flex:none}
+.kt-dnd>.kt-mv{position:absolute;top:1.2mm;inset-inline-end:1.2mm}
+.kt-head .kt-mv{margin-inline-start:auto;background:#fff;color:var(--deep)}
+.kt-picked{outline:.9mm solid var(--accent)!important;box-shadow:0 0 0 1.6mm rgba(242,140,30,.4)!important}
+.kt-mv.on{background:var(--ink);outline:.6mm solid #fff}
+[data-picking="1"] .kt-dnd,[data-picking="1"] .kt-dnd-h{cursor:copy}
+.kt-x{position:absolute;top:1.2mm;inset-inline-end:calc(var(--hs,7mm) + 2.4mm);width:calc(var(--hs,7mm) * .8);height:calc(var(--hs,7mm) * .8);border-radius:50%;border:0;background:rgba(31,36,48,.78);color:#fff;font-size:3.2mm;line-height:6mm;padding:0;cursor:pointer;opacity:0;z-index:3}
 .kt-dnd:hover .kt-x{opacity:1}
 @media (hover:none){.kt-x{opacity:.85}}
+.kt-dnd{--hs:max(7mm,calc(38px / var(--sc,1)))}
 .kt-src{opacity:.3}
 `;
 
@@ -53,8 +60,8 @@ type DropTarget =
  * Scaled, real page layout: the same HTML/CSS the PDF and the printer use, plus direct manipulation:
  * press-and-hold (touch) or drag (mouse) a product card / section heading, drop it where you want.
  */
-function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, onHide }: {
-  pages: string[]; lang: CatLang; geo: Geo; theme: "orange" | "classic";
+function PagePreview({ pages, lang, geo, theme, hints, onMoveProduct, onMoveSection, onHide }: {
+  pages: string[]; lang: CatLang; geo: Geo; theme: "orange" | "classic"; hints: { pick: (n: string) => string; cancel: string; done: string };
   onMoveProduct: (id: string, key: string, before: string | null, page?: string) => void;
   onMoveSection: (key: string, before: string | null) => void;
   onHide: (id: string) => void;
@@ -64,6 +71,9 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
   const [w, setW] = useState(0);
   const [drop, setDrop] = useState<DropTarget | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [picked, setPicked] = useState<null | { name: string }>(null);
+  const cancelPickRef = useRef<() => void>(() => {});
+  const pickRef = useRef<null | { kind: "product" | "section"; id: string; key: string; name: string }>(null);
   useEffect(() => {
     const el = host.current;
     if (!el) return;
@@ -77,30 +87,50 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
   const scale = w ? Math.min(1, (w - gap * (cols - 1)) / cols / PX_W) : 0.4;
   const scaleRef = useRef(scale); scaleRef.current = scale;
   const cb = useRef({ onMoveProduct, onMoveSection, onHide }); cb.current = { onMoveProduct, onMoveSection, onHide };
+  useEffect(() => { if (pickRef.current) cancelPickRef.current(); }, [pages]);
 
   useEffect(() => {
     const el = host.current;
     if (!el) return;
     const rtl = lang === "ar";
-    let st: null | { src: HTMLElement; kind: "product" | "section"; id: string; key: string; sx: number; sy: number; pid: number; touch: boolean; timer?: ReturnType<typeof setTimeout>; active: boolean; ghost?: HTMLElement; ox: number; oy: number; target: DropTarget | null; px: number; py: number; scroller?: ReturnType<typeof setInterval> } = null;
+    let st: null | { handle?: boolean; src: HTMLElement; kind: "product" | "section"; id: string; key: string; sx: number; sy: number; pid: number; touch: boolean; timer?: ReturnType<typeof setTimeout>; active: boolean; ghost?: HTMLElement; ox: number; oy: number; target: DropTarget | null; px: number; py: number; scroller?: ReturnType<typeof setInterval> } = null;
     let suppressClick = false;
 
     const rectOf = (r: DOMRect) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
     const cardsOf = (key: string) => [...el.querySelectorAll<HTMLElement>(`.kt-dnd[data-sec="${CSS.escape(key)}"]`)];
     const sectionKeys = () => { const out: string[] = []; el.querySelectorAll<HTMLElement>(".kt-dnd-h").forEach((h) => { const k = h.dataset.sec ?? ""; if (!out.includes(k)) out.push(k); }); return out; };
 
+    // "tap to move": the handle (⋮⋮) picks an item up, the next tap on a spot drops it there — no long-press or dragging needed
+    const findSrc = (pk: NonNullable<typeof pickRef.current>): HTMLElement | null =>
+      pk.kind === "product" ? el.querySelector<HTMLElement>(`.kt-dnd[data-pid="${CSS.escape(pk.id)}"]`) : el.querySelector<HTMLElement>(`.kt-dnd-h[data-sec="${CSS.escape(pk.key)}"]`);
+    const pickDesc = () => { const pk = pickRef.current; if (!pk) return null; const src = findSrc(pk); return src ? { src, kind: pk.kind, key: pk.key, id: pk.id } : null; };
+    const clearPick = () => {
+      el.querySelectorAll(".kt-picked").forEach((n) => n.classList.remove("kt-picked"));
+      el.querySelectorAll(".kt-mv.on").forEach((n) => n.classList.remove("on"));
+      pickRef.current = null; setPicked(null); setDrop(null); el.dataset.picking = "0";
+    };
+    cancelPickRef.current = clearPick;
+    const setPick = (src: HTMLElement) => {
+      clearPick();
+      const kind = src.classList.contains("kt-dnd-h") ? "section" : "product";
+      const name = (kind === "product" ? src.querySelector(".kt-name")?.textContent : src.querySelector("h2")?.textContent) || "";
+      pickRef.current = { kind, id: src.dataset.pid ?? "", key: src.dataset.sec ?? "", name };
+      src.classList.add("kt-picked"); src.querySelector(".kt-mv")?.classList.add("on");
+      el.dataset.picking = "1"; setPicked({ name });
+    };
     const compute = (x: number, y: number): DropTarget | null => {
-      if (!st) return null;
+      const d = st || pickDesc();
+      if (!d) return null;
       const at = document.elementFromPoint(x, y) as HTMLElement | null;
       if (!at || !el.contains(at)) return null;
       const tcard = at.closest<HTMLElement>(".kt-dnd");
       const thead = at.closest<HTMLElement>(".kt-dnd-h");
-      if (st.kind === "product") {
-        if (tcard && tcard !== st.src) {
+      if (d.kind === "product") {
+        if (tcard && tcard !== d.src) {
           const r = tcard.getBoundingClientRect();
           const key = tcard.dataset.sec ?? "";
           const firstHalf = rtl ? x > r.left + r.width / 2 : x < r.left + r.width / 2;
-          const list = cardsOf(key).filter((c) => c !== st.src);
+          const list = cardsOf(key).filter((c) => c !== d.src);
           const i = list.indexOf(tcard);
           const before = firstHalf ? tcard.dataset.pid! : (list[i + 1]?.dataset.pid ?? null);
           const barX = firstHalf !== rtl ? r.left : r.right;
@@ -108,16 +138,16 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
         }
         if (thead) {
           const key = thead.dataset.sec ?? "";
-          const first = cardsOf(key).filter((c) => c !== st!.src)[0];
+          const first = cardsOf(key).filter((c) => c !== d.src)[0];
           const r = thead.getBoundingClientRect();
           return { kind: "product", key, before: first?.dataset.pid ?? null, page: thead.closest<HTMLElement>("[data-mpage]")?.dataset.mpage, rect: { x: r.left, y: r.bottom - 2, w: r.width, h: 4 } };
         }
         // empty area of a manual page: append to its last section
         const pg = at.closest<HTMLElement>("[data-mpage]");
         if (pg && pg.dataset.mpage) {
-          const cards = [...pg.querySelectorAll<HTMLElement>(".kt-dnd")].filter((c) => c !== st!.src);
+          const cards = [...pg.querySelectorAll<HTMLElement>(".kt-dnd")].filter((c) => c !== d.src);
           const lastC = cards[cards.length - 1];
-          const key = lastC?.dataset.sec ?? st.key;
+          const key = lastC?.dataset.sec ?? d.key;
           const r = (lastC || pg).getBoundingClientRect();
           return { kind: "product", key, before: null, page: pg.dataset.mpage, rect: { x: r.left, y: r.bottom - 2, w: r.width, h: 4 } };
         }
@@ -127,7 +157,7 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
       const refEl = thead || tcard;
       if (!refEl) return null;
       const key = refEl.dataset.sec ?? "";
-      if (key === st.key) return null;
+      if (key === d.key) return null;
       const keys = sectionKeys();
       const head = el.querySelector<HTMLElement>(`.kt-dnd-h[data-sec="${CSS.escape(key)}"]`);
       const r = (head || refEl).getBoundingClientRect();
@@ -135,7 +165,7 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
       if (upper) return { kind: "section", before: key, rect: { x: r.left, y: r.top - 3, w: r.width, h: 5 } };
       const next = keys[keys.indexOf(key) + 1] ?? null;
       const cs = cardsOf(key); const last = cs[cs.length - 1]?.getBoundingClientRect() ?? r;
-      return { kind: "section", before: next === st.key ? (keys[keys.indexOf(next) + 1] ?? null) : next, rect: { x: r.left, y: last.bottom - 2, w: r.width, h: 5 } };
+      return { kind: "section", before: next === d.key ? (keys[keys.indexOf(next) + 1] ?? null) : next, rect: { x: r.left, y: last.bottom - 2, w: r.width, h: 5 } };
     };
 
     const begin = () => {
@@ -173,29 +203,44 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
       if (t.closest(".kt-x")) return;
       const card = t.closest<HTMLElement>(".kt-dnd"); const head = t.closest<HTMLElement>(".kt-dnd-h");
       const src = card || head; if (!src) return;
-      const touch = e.pointerType !== "mouse";
-      st = { src, kind: card ? "product" : "section", id: card?.dataset.pid ?? "", key: src.dataset.sec ?? "", sx: e.clientX, sy: e.clientY, pid: e.pointerId, touch, active: false, ox: 0, oy: 0, target: null, px: e.clientX, py: e.clientY };
+      const onHandle = !!t.closest(".kt-mv");
+      if (pickRef.current && !onHandle) return; // while an item is picked, taps are drops (handled on click)
+      const touch = e.pointerType !== "mouse" && !onHandle;
+      st = { src, kind: card ? "product" : "section", id: card?.dataset.pid ?? "", key: src.dataset.sec ?? "", sx: e.clientX, sy: e.clientY, pid: e.pointerId, touch, handle: onHandle, active: false, ox: 0, oy: 0, target: null, px: e.clientX, py: e.clientY };
       if (touch) st.timer = setTimeout(begin, 350);
     };
     const move = (e: PointerEvent) => {
+      if (!st && pickRef.current && e.pointerType === "mouse") { setDrop(compute(e.clientX, e.clientY)); return; }
       if (!st || e.pointerId !== st.pid) return;
       st.px = e.clientX; st.py = e.clientY;
       if (!st.active) {
         const d = Math.hypot(e.clientX - st.sx, e.clientY - st.sy);
         if (st.touch) { if (d > 10) { clearTimeout(st.timer); st = null; } return; }
-        if (d > 5) begin(); else return;
+        if (d > (st.handle ? 4 : 5)) { if (pickRef.current) clearPick(); begin(); } else return;
       }
       if (!st) return;
       if (st.ghost) st.ghost.style.transform = `translate(${e.clientX - st.ox}px,${e.clientY - st.oy}px) scale(${scaleRef.current})`;
       const t = compute(e.clientX, e.clientY); st.target = t; setDrop(t);
       if (e.cancelable) e.preventDefault();
     };
-    const up = (e: PointerEvent) => { if (st && e.pointerId === st.pid) finish(true); };
+    const up = (e: PointerEvent) => {
+      if (st && e.pointerId === st.pid) {
+        const s0 = st;
+        if (!s0.active && s0.handle) { st = null; suppressClick = true; setTimeout(() => (suppressClick = false), 0); const same = pickRef.current && findSrc(pickRef.current) === s0.src; if (same) clearPick(); else setPick(s0.src); return; }
+        finish(true);
+      }
+    };
     const cancel = (e: PointerEvent) => { if (st && e.pointerId === st.pid) finish(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && st?.active) { e.stopImmediatePropagation(); finish(false); } };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && st?.active) { e.stopImmediatePropagation(); finish(false); } else if (e.key === "Escape" && pickRef.current) { e.stopImmediatePropagation(); clearPick(); } };
     const touchMove = (e: TouchEvent) => { if (st?.active && e.cancelable) e.preventDefault(); };
     const click = (e: MouseEvent) => {
       if (suppressClick) { e.stopPropagation(); e.preventDefault(); return; }
+      if (pickRef.current && !(e.target as HTMLElement).closest(".kt-mv, [data-testid=cat-pick-banner]")) {
+        e.stopPropagation(); e.preventDefault();
+        const pk = pickRef.current; const t = compute(e.clientX, e.clientY);
+        if (t) { clearPick(); if (t.kind === "product") cb.current.onMoveProduct(pk.id, t.key, t.before, t.page); else cb.current.onMoveSection(pk.key, t.before); }
+        return;
+      }
       const x = (e.target as HTMLElement).closest<HTMLElement>(".kt-x");
       if (x) { const c = x.closest<HTMLElement>(".kt-dnd"); if (c?.dataset.pid) cb.current.onHide(c.dataset.pid); }
     };
@@ -217,7 +262,7 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
   }, [lang]);
 
   return (
-    <div ref={host} className="w-full" data-dragging={dragging ? "1" : "0"}>
+    <div ref={host} className="w-full" data-dragging={dragging ? "1" : "0"} style={{ ["--sc" as string]: scale } as React.CSSProperties}>
       <style>{catalogueCss(geo, theme)}{PREVIEW_CSS}</style>
       <div className="flex flex-wrap justify-center" style={{ gap }} data-testid="cat-preview">
         {pages.map((html, i) => (
@@ -228,6 +273,12 @@ function PagePreview({ pages, lang, geo, theme, onMoveProduct, onMoveSection, on
           </div>
         ))}
       </div>
+      {picked && (
+        <div data-testid="cat-pick-banner" role="status" className="fixed bottom-4 inset-x-3 z-[9997] mx-auto max-w-xl flex items-center gap-3 rounded-2xl bg-foreground text-background px-4 py-3 shadow-xl text-sm">
+          <span className="flex-1">{hints.pick(picked.name)}</span>
+          <button type="button" data-testid="cat-pick-cancel" className="rounded-lg bg-background/15 px-3 py-1.5 font-semibold" onClick={() => cancelPickRef.current()}>{hints.cancel}</button>
+        </div>
+      )}
       {drop && <div data-testid="cat-drop-indicator" className="pointer-events-none fixed z-[9998] rounded bg-primary shadow-[0_0_0_2px_hsl(var(--background))]"
         style={{ left: drop.rect.x, top: drop.rect.y, width: drop.rect.w, height: drop.rect.h }} />}
     </div>
@@ -543,10 +594,10 @@ export default function CataloguePdf() {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-testid="cat-show">
           <span className="text-muted-foreground">{dx.show}</span>
           {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id], ["desc", cp.desc], ["price2", cp.p2]] as const).map(([k, label]) => (
-            <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k] ?? k === "id"} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
+            <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k] ?? false} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
           ))}
           <span className="inline-flex items-center gap-2 flex-wrap" data-testid="cat-presets"><span className="text-muted-foreground">{px.preset}</span>
-            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-customer" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: true } })}>{px.pCustomer}</Button>
+            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-customer" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: false } })}>{px.pCustomer}</Button>
             <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-min" onClick={() => setStyle({ show: { image: true, name: true, price: false, unit: false, qty: false, cost: false, sku: false, id: false } })}>{px.pMin}</Button>
             <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-internal" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: true, cost: true, sku: true, id: true } })}>{px.pInternal}</Button></span>
           {style.show.price2 && (
@@ -588,7 +639,7 @@ export default function CataloguePdf() {
           </div>
         )}
         {pages.length ? (
-          <div className="rounded-2xl bg-muted/50 p-4 sm:p-6"><PagePreview pages={previewPages} lang={docLang} geo={geo} theme={style.theme} onMoveProduct={onMoveProduct} onMoveSection={onMoveSection} onHide={onHide} /></div>
+          <div className="rounded-2xl bg-muted/50 p-4 sm:p-6"><PagePreview hints={{ pick: (n) => cp.pickHint.replace("{n}", n), cancel: cp.pickCancel, done: "" }} pages={previewPages} lang={docLang} geo={geo} theme={style.theme} onMoveProduct={onMoveProduct} onMoveSection={onMoveSection} onHide={onHide} /></div>
         ) : (
           <div className="glass-card rounded-2xl p-10 text-center text-muted-foreground" data-testid="cat-empty">
             {mode === "pick" && !picked.length ? t("pickAtLeast") : t("empty")}

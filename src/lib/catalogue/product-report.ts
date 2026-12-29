@@ -105,7 +105,7 @@ export function reportStyle(cfg: ProductReportConfig): CatalogueStyle {
   const cost = cfg.prices === "purchase" || cfg.prices === "both";
   return {
     ...cfg.style, theme: "orange",
-    show: { image: cfg.show.image, name: cfg.show.name, price: sale, cost, unit: cfg.show.unit, qty: cfg.show.qty, sku: cfg.show.sku, cat: cfg.show.cat, desc: false, id: true },
+    show: { image: cfg.show.image, name: cfg.show.name, price: sale, cost, unit: cfg.show.unit, qty: cfg.show.qty, sku: cfg.show.sku, cat: cfg.show.cat, desc: false, id: false },
   };
 }
 

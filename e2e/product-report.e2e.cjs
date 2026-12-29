@@ -58,7 +58,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await set("pr-prices", "both"); t = await txt(); ok((await page.locator("[data-testid=pr-preview] .kt-price b").count()) === 8 && /Achat/.test(t), "both prices printed");
   await set("pr-prices", "sale");
   await page.getByTestId("pr-show-qty").check(); await page.getByTestId("pr-show-sku").check(); await page.getByTestId("pr-show-cat").check(); await page.waitForTimeout(300);
-  t = await txt(); ok(/Stock/.test(t) && /REF-S1/.test(t) && /Catégorie/.test(t), "quantity, SKU and category lines appear");
+  t = await txt(); ok((await page.locator("[data-testid=pr-preview] .kt-qty").count()) === 8 && /REF-S1/.test(t) && /Catégorie/.test(t), "quantity chip (like the in-app card), SKU and category lines appear");
   await page.getByTestId("pr-show-image").uncheck(); await page.getByTestId("pr-show-unit").uncheck(); await page.waitForTimeout(300);
   ok((await page.locator("[data-testid=pr-preview] .kt-img").count()) === 0, "photo can be hidden");
   await page.getByTestId("pr-show-image").check(); await page.getByTestId("pr-show-name").uncheck(); await page.waitForTimeout(300);
@@ -83,7 +83,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   // 9 saved configurations + presets
   await page.goto(BASE + "/product-report"); await page.waitForSelector("[data-testid=pr-preview] .kt-page", { timeout: 40000 });
   await page.getByTestId("pr-saved").selectOption("preset:stock"); await page.waitForTimeout(300);
-  t = await txt(); ok(!/\bDH\b/.test(t) && /Stock/.test(t), "preset 'Stock list': no prices, quantity shown");
+  t = await txt(); ok(!/\bDH\b/.test(t) && (await page.locator("[data-testid=pr-preview] .kt-qty").count()) > 0, "preset 'Stock list': no prices, quantity shown");
   await page.getByTestId("pr-saved").selectOption("preset:internal"); await page.waitForTimeout(300);
   t = await txt(); ok(/Achat/.test(t) && /REF-S1/.test(t) && /Catégorie/.test(t), "preset 'Internal list': both prices + qty + SKU + category");
   await page.getByTestId("pr-saved").selectOption("preset:customer"); await page.waitForTimeout(300);

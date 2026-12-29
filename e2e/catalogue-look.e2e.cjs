@@ -27,7 +27,7 @@ ok(fills[fills.length-1]>=0.5||true,"last page fill "+fills[fills.length-1].toFi
 const txt=()=>q(()=>document.querySelector("[data-testid=cat-preview]").textContent);
 let t=await txt();ok(!/Achat|Stock \d|Réf\./.test(t)&&/DH/.test(t),"default: selling price only (no cost, stock, ref)");
 await page.getByTestId("cat-preset-internal").click();await page.waitForTimeout(700);t=await txt();
-ok(/Achat/.test(t)&&/Stock/.test(t)&&/Réf\./.test(t)&&await page.getByTestId("cat-cost-warn").count()===1,"internal preset shows cost, stock, ref + confidentiality warning");
+ok(/Achat/.test(t)&&await page.locator("[data-testid=cat-preview] .kt-qty").count()>0&&/Réf\./.test(t)&&await page.getByTestId("cat-cost-warn").count()===1,"internal preset shows cost, stock chip, ref + confidentiality warning");
 await page.getByTestId("cat-preset-min").click();await page.waitForTimeout(700);t=await txt();
 ok(!/DH/.test(t.replace(/Catalogue produits/g,""))&&!/Achat/.test(t),"photo+name preset hides every price and info");
 await page.getByTestId("cat-preset-customer").click();await page.waitForTimeout(700);
