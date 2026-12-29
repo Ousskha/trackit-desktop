@@ -37,7 +37,7 @@ const SIZES = (process.env.PERF_SIZES || "500,2000,5000").split(",").map(Number)
     const nPages = await page.locator("[data-testid=cat-preview] .kt-page").count();
     const cards = await page.locator("[data-testid=cat-preview] .kt-card").count();
     // interaction latency: toggle a display option and wait for the DOM to change
-    const li = Date.now(); await page.getByTestId("cat-show-qty").check(); await page.waitForFunction(() => /Stock/.test(document.querySelector("[data-testid=cat-preview]")?.textContent || ""), null, { timeout: 120000 }); const toggleMs = Date.now() - li;
+    const li = Date.now(); await page.getByTestId("cat-show-qty").check(); await page.waitForFunction(() => document.querySelectorAll("[data-testid=cat-preview] .kt-qty").length > 0, null, { timeout: 120000 }); const toggleMs = Date.now() - li;
     // product report over the same data
     const tr = Date.now(); await page.goto(BASE + "/product-report"); await page.waitForSelector("[data-testid=pr-preview] .kt-page", { timeout: 120000 }); const reportMs = Date.now() - tr;
     // PDF (rasterised): measure for the first run only up to 2000 to keep CI bounded
