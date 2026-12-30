@@ -120,19 +120,17 @@ export function catalogueCss(g: Geo, theme: "orange" | "classic" = "orange") {
 .kt-end .a{font-size:6.4mm;font-weight:800}.kt-end .b{font-size:3.6mm;opacity:.92}.kt-end .c{font-size:4mm;font-weight:700;margin-top:1mm}
 /* cover */
 .kt-cover{background:#fff}
-.kt-cover .logo{position:absolute;top:0;left:0;width:${W}mm;height:${H * 0.37}mm;display:flex;align-items:flex-start;justify-content:flex-start}
-.kt-cover .logo img{width:100%;height:100%;object-fit:contain;object-position:left top}
-.kt-cover .wm{position:absolute;top:${H * 0.1}mm;left:${W * 0.07}mm;right:${W * 0.07}mm;font-size:${W * 0.13}mm;font-weight:800;line-height:1.1;color:var(--ink);letter-spacing:.4mm;text-shadow:.5mm .5mm 0 #ccc}
-.kt-cover .wm i{display:block;font-style:normal;font-size:${W * 0.03}mm;color:var(--deep);letter-spacing:.2mm;text-align:end;text-shadow:none;margin-top:2mm}
-.kt-cover .band{position:absolute;left:0;right:0;top:${H * 0.385}mm;height:${H * 0.15}mm;background:linear-gradient(100deg,var(--deep),var(--light));clip-path:polygon(0 0,100% 6%,100% 100%,0 94%);display:flex;flex-direction:column;justify-content:center;padding:0 ${W * 0.07}mm;color:#fff}
+.kt-cover .logo{position:absolute;top:${H * 0.07}mm;left:${W * 0.15}mm;width:${W * 0.7}mm;height:${H * 0.22}mm;display:flex;align-items:center;justify-content:center}
+.kt-cover .logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;object-position:center center}
+.kt-cover .wm{position:absolute;top:${H * 0.07}mm;left:${W * 0.07}mm;width:${W * 0.86}mm;height:${H * 0.22}mm;display:flex;align-items:center;justify-content:center;text-align:center;font-size:${W * 0.1}mm;font-weight:800;line-height:1.1;color:var(--ink);letter-spacing:.4mm;overflow:hidden}
+.kt-cover .band{position:absolute;left:0;right:0;top:${H * 0.325}mm;height:${H * 0.15}mm;background:linear-gradient(100deg,var(--deep),var(--light));clip-path:polygon(0 0,100% 6%,100% 100%,0 94%);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 ${W * 0.07}mm;color:#fff}
 .kt-cover .ttl{font-size:${W * 0.066}mm;font-weight:800;line-height:1.2;word-break:break-word}
 .kt-cover .sub{margin-top:2mm;font-size:${W * 0.027}mm;opacity:.95;line-height:1.4}
-.kt-cover .col{position:absolute;left:${W * 0.07}mm;right:${W * 0.07}mm;top:${H * 0.565}mm;height:${H * 0.30}mm;display:grid;gap:${W * 0.02}mm}
-.kt-cover .col div{background:#fff;border:.35mm solid var(--line);border-radius:3mm;box-shadow:0 .8mm 2.4mm rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;padding:1.5mm;overflow:hidden}
-.kt-cover .col img{width:100%;height:100%;object-fit:contain}
-.kt-cover .col.empty{background:var(--soft);border-radius:4mm}
+.kt-cover .col{position:absolute;left:0;right:0;top:${H * 0.5}mm;height:${H * 0.37}mm}
+.kt-cover .col .ph{position:absolute;background:#fff;border:.35mm solid var(--line);border-radius:3.4mm;box-shadow:0 1.2mm 3.4mm rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;padding:2.4mm;box-sizing:border-box}
+.kt-cover .col .ph img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
 .kt-cover .bar{position:absolute;left:0;right:0;bottom:0;height:${H * 0.115}mm;background:linear-gradient(100deg,var(--deep),var(--light));color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2.2mm;padding:0 ${W * 0.05}mm}
-.kt-cover .bar .meta{font-size:${W * 0.017}mm;opacity:.92;font-weight:700;letter-spacing:.2mm}
+.kt-cover .bar .meta{display:none;font-size:${W * 0.017}mm;opacity:.92;font-weight:700;letter-spacing:.2mm}
 .kt-cover .bar .ct{display:flex;flex-wrap:wrap;justify-content:center;gap:2mm ${W * 0.035}mm;font-size:${W * 0.0215}mm;font-weight:700}
 .kt-cover .bar .ct span{display:inline-flex;align-items:center;gap:1.6mm}
 .kt-cover .bar svg{width:${W * 0.024}mm;height:${W * 0.024}mm;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -147,7 +145,7 @@ function card(it: { id?: number | string; name: string; image?: string; unit?: s
   const qtyChip = sh.qty && typeof it.stock === "number" ? `<span class="kt-qty"><bdi dir="ltr">${it.stock.toLocaleString(LOCALE[m.lang])}</bdi></span>` : "";
   const lowState: "" | "low" | "out" = sh.low && typeof it.stock === "number" ? (it.stock <= 0 ? "out" : it.stock <= (it.lowAt ?? m.lowDefault ?? 5) ? "low" : "") : "";
   const lowChip = lowState && sh.image ? `<span class="kt-low ${lowState}">${esc(LOWT[m.lang][lowState])}</span>` : "";
-  const idChip = lowChip + qtyChip + (sh.id === true && it.id !== undefined && it.id !== "" ? `<span class="kt-id"><bdi dir="ltr">${esc(it.id)}</bdi></span>` : "");
+  const idChip = lowChip + qtyChip + "";
   const img = !sh.image ? "" : it.image
     ? `<div class="kt-img">${idChip}<img src="${esc(it.image)}" alt="" draggable="false"></div>`
     : `<div class="kt-img ph">${idChip}${PLACEHOLDER}</div>`;
@@ -208,11 +206,18 @@ function cover(m: CatalogueMeta) {
   const title = (m.style.title || "").trim() || t.catalogue;
   const sub = (m.style.subtitle || "").trim();
   const imgs = (m.collage || []).slice(0, 8);
-  const cols = imgs.length >= 7 ? 4 : imgs.length >= 5 ? 3 : Math.max(1, imgs.length);
-  const rows = Math.ceil(imgs.length / cols) || 1;
-  const collage = imgs.length
-    ? `<div class="col" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${imgs.map((i) => `<div><img src="${esc(i)}" alt=""></div>`).join("")}</div>`
-    : `<div class="col empty"></div>`;
+  const PW = m.geo?.w ?? 210, PH = m.geo?.h ?? 297;
+  // overlapping photo cards in two staggered rows (back row, front row); photos are shown whole (contain), never cut
+  const n = imgs.length, r1 = Math.ceil(n / 2), r2 = n - r1, areaH = PH * 0.37, availW = PW * 0.8;
+  const side = Math.min(areaH / (r2 ? 1.5 : 1.05), availW / (r1 > 1 ? 1 + (r1 - 1) * 0.72 : 1), PH * 0.2);
+  const rowXs = (k: number, off: number) => { const step = k > 1 ? Math.min((availW - side) / (k - 1), side * 0.8) : 0; const tot = side + step * (k - 1); const x0 = (PW - tot) / 2 + off; return Array.from({ length: k }, (_, i) => x0 + step * i); };
+  const shiftB = r1 > 1 ? Math.min(side * 0.4, (availW - side) / (r1 - 1) / 2) : 0;
+  const xs = [...rowXs(r1, r2 ? -shiftB / 2 : 0), ...(r2 ? rowXs(r2, shiftB / 2 + (r1 > r2 ? side * 0.1 : 0)) : [])];
+  const blockH = side * (r2 ? 1.42 : 1);
+  const y0 = (areaH - blockH) / 2;
+  const collage = n
+    ? `<div class="col">${imgs.map((i, k) => { const back = k < r1; const y = y0 + (back ? 0 : side * 0.42); const rot = (k % 2 ? 1 : -1) * (back ? 3 : 4.5) + (k % 3) - 1; return `<div class="ph" style="left:${xs[k].toFixed(2)}mm;top:${y.toFixed(2)}mm;width:${side.toFixed(2)}mm;height:${side.toFixed(2)}mm;transform:rotate(${rot}deg);z-index:${back ? 1 : 2}"><img src="${esc(i)}" alt=""></div>`; }).join("")}</div>`
+    : "";
   const ct = [
     m.phone ? `<span>${ICON.phone}<bdi dir="ltr">${esc(m.phone)}</bdi></span>` : "",
     m.email ? `<span>${ICON.mail}<bdi dir="ltr">${esc(m.email)}</bdi></span>` : "",
@@ -221,7 +226,7 @@ function cover(m: CatalogueMeta) {
   return `<section class="kt-page kt-cover">${mark}
   <div class="band"><div class="ttl">${esc(title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
   ${collage}
-  <div class="bar">${ct ? `<div class="ct">${ct}</div>` : ""}<div class="meta">${esc(m.dateLabel)} &nbsp;·&nbsp; ${m.totalProducts} ${t.products} &nbsp;·&nbsp; ${m.totalCategories} ${t.categories}</div></div></section>`;
+  <div class="bar">${ct ? `<div class="ct">${ct}</div>` : ""}</div></section>`;
 }
 
 /** The full document body (cover + product pages), one `.kt-page` each. */

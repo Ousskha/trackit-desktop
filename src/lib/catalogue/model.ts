@@ -252,7 +252,7 @@ export type CatalogueStyle = {
 
 export const DEFAULT_STYLE: Required<Omit<CatalogueStyle, "show">> & { show: Required<NonNullable<CatalogueStyle["show"]>> } = {
   title: "", subtitle: "", footer: "", cardBorder: "thin", cardBorderStyle: "solid", cardBg: "soft", align: "start", fit: "contain", imageRatio: "square", cardPad: "m", margin: "m", p2Pct: 10, p2Style: "stacked", p2Label: "", mergeTail: true, nameSize: "m", priceSize: "m", format: "a4", orientation: "portrait", cols: 3, imageSize: "m", textSize: "m",
-  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: false, desc: false, cat: false },
+  spacing: "normal", theme: "orange", cover: true, show: { image: true, name: true, price: true, unit: true, qty: true, cost: false, sku: false, id: false, desc: false, cat: false },
 };
 
 export const resolveStyle = (s: CatalogueStyle = {}) => ({

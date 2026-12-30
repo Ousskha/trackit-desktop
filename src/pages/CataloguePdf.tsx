@@ -593,11 +593,11 @@ export default function CataloguePdf() {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-testid="cat-show">
           <span className="text-muted-foreground">{dx.show}</span>
-          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["id", px.id], ["desc", cp.desc], ["price2", cp.p2], ["low", cp.lowBadge]] as const).map(([k, label]) => (
+          {([["image", dx.image_], ["name", dx.name], ["price", dx.price], ["unit", dx.unit], ["qty", px.qty], ["cost", px.cost], ["sku", px.sku], ["desc", cp.desc], ["price2", cp.p2], ["low", cp.lowBadge]] as const).map(([k, label]) => (
             <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-testid={`cat-show-${k}`} checked={style.show[k] ?? false} onChange={(e) => setStyle({ show: { ...style.show, [k]: e.target.checked } })} />{label}</label>
           ))}
           <span className="inline-flex items-center gap-2 flex-wrap" data-testid="cat-presets"><span className="text-muted-foreground">{px.preset}</span>
-            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-customer" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: false, cost: false, sku: false, id: false } })}>{px.pCustomer}</Button>
+            <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-customer" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: true, cost: false, sku: false, id: false } })}>{px.pCustomer}</Button>
             <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-min" onClick={() => setStyle({ show: { image: true, name: true, price: false, unit: false, qty: false, cost: false, sku: false, id: false } })}>{px.pMin}</Button>
             <Button type="button" size="sm" variant="secondary" data-testid="cat-preset-internal" onClick={() => setStyle({ show: { image: true, name: true, price: true, unit: true, qty: true, cost: true, sku: true, id: true } })}>{px.pInternal}</Button></span>
           {style.show.price2 && (

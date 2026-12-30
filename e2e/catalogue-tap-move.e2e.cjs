@@ -24,12 +24,12 @@ const center = async (loc) => { await loc.scrollIntoViewIfNeeded(); const b = aw
   const page = await ctx.newPage(); const errs = []; page.on("pageerror", (e) => errs.push(e.message)); page.on("dialog", (d) => d.accept());
   await page.goto(BASE + "/auth"); await seed(page); await open(page);
   ok((await page.locator("[data-testid=cat-preview] .kt-card .kt-mv").count()) === 13 && (await page.locator("[data-testid=cat-preview] .kt-head .kt-mv").count()) === 3, "every card and every section heading has a visible move handle");
-  ok((await page.locator("[data-testid=cat-preview] .kt-qty, [data-testid=cat-preview] .kt-id").count()) === 0, "no number chip by default (neither quantity nor product number)");
-  await page.getByTestId("cat-show-qty").check(); await page.waitForTimeout(400);
+  ok((await page.locator("[data-testid=cat-preview] .kt-qty").count()) === 13 && (await page.locator("[data-testid=cat-preview] .kt-id").count()) === 0, "default: quantity chip on every card, never a product-number chip");
+  await page.waitForTimeout(200);
   const chip = await page.$$eval("[data-testid=cat-preview] .kt-card", (c) => c.slice(0, 2).map((x) => x.querySelector(".kt-qty")?.textContent));
   ok(chip[0] === "11" && chip[1] === "21", "quantity ON: the photo corner shows the stock quantity (11, 21), not the product number: " + chip);
   ok((await page.locator("[data-testid=cat-preview] .kt-id").count()) === 0, "product number is not printed unless explicitly enabled");
-  await page.getByTestId("cat-show-qty").uncheck(); await page.waitForTimeout(300);
+  await page.waitForTimeout(100);
   // tap-to-pick
   let o = await order(page);
   await handleOf(page, "Sauces-1").click(); await page.waitForTimeout(300);
