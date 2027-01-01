@@ -116,15 +116,18 @@ async function phase1() {
   else notTested("product edit", "edit form not reachable");
 
   // ---------- sale: credit refused without customer, then partial payment ----------
+  const cartLog = async (step) => console.log("CART[" + step + "] " + (await page.locator("aside").last().innerText()).replace(/\s+/g, " ").slice(0, 160));
   await page.goto(ORIGIN + "/sales"); await sleep(2000);
-  await page.getByText("Widget").first().click(); await page.getByText("Widget").first().click(); await sleep(300);
+  await page.getByText("Widget").first().click(); await page.getByText("Widget").first().click(); await sleep(300); await cartLog("after 2 clicks");
   await page.getByTestId("sale-discount").fill("5"); await page.getByTestId("sale-note").fill("hello note"); await sleep(200);
   const cartBefore = (await page.locator("aside").last().innerText()).replace(/\s+/g, " ").slice(0, 400); console.log("CART before completing: " + cartBefore);
-  await page.getByRole("button", { name: "On credit" }).click(); await page.getByRole("button", { name: "Complete sale" }).click(); await page.getByRole("button", { name: "No document" }).dblclick().catch(() => {}); await sleep(900);
-  ok((await dump(page, "sales")).length === 0, "credit sale without a customer is refused (0 sales)");
+  await page.getByRole("button", { name: "On credit" }).click(); await page.getByRole("button", { name: "Complete sale" }).click(); await sleep(700);
+  console.log("AFTER complete-sale click (refusal): dialogs=" + (await page.locator("[role=dialog]").count()) + " noDocumentButtons=" + (await page.getByRole("button", { name: "No document" }).count()) + " toasts=" + JSON.stringify(await page.locator("[data-sonner-toast], [role=status]").allInnerTexts()));
+  await page.getByRole("button", { name: "No document" }).click({ timeout: 4000 }).catch(() => {}); await sleep(500); // single click: a 2nd click would land on the product tile under the closing dialog
+  await cartLog("after refused credit sale"); ok((await dump(page, "sales")).length === 0, "credit sale without a customer is refused (0 sales)");
   await page.locator("aside").last().getByText("Walk-in customer").first().click(); await page.locator("[role=option]", { hasText: "Cust One" }).click();
-  await page.getByRole("button", { name: "Part paid" }).click(); await page.locator("aside").last().locator('input[type="number"]').last().fill("5");
-  await page.getByRole("button", { name: "Complete sale" }).click(); await page.getByRole("button", { name: "No document" }).dblclick().catch(() => {}); await sleep(1500);
+  await cartLog("customer chosen"); await page.getByRole("button", { name: "Part paid" }).click(); await cartLog("part paid clicked"); await page.locator("aside").last().locator('input[type="number"]').last().fill("5");
+  await page.getByRole("button", { name: "Complete sale" }).click(); await page.getByRole("button", { name: "No document" }).click({ timeout: 8000 }).catch(() => {}); await sleep(1500);
   const sales = await dump(page, "sales"); const s = sales[0] || {};
   ok(sales.length === 1 && s.total === 15 && s.subtotal === 20 && s.discount === 5 && s.paid === 5 && s.remaining === 10 && s.customerName === "Cust One", "sale stored once: subtotal 20, discount 5, total 15, paid 5, remaining 10", JSON.stringify({ sub: s.subtotal, disc: s.discount, t: s.total, p: s.paid, r: s.remaining, items: (s.items || []).map((i) => [i.productName, i.quantity, i.unitSellPrice, i.lineTotal, i.priceType]) }));
   ok((await dump(page, "products")).find((p) => p.name === "Widget").stock === 18, "stock deducted by the sale (20 -> 18)");
