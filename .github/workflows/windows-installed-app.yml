@@ -37,6 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npm install --no-save --no-audit --no-fund playwright
       - name: Download the installers (artifact of the given windows-installers run)
         shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }
