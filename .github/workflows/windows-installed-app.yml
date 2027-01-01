@@ -85,7 +85,13 @@ jobs:
           $p = Start-Process $Exe -PassThru
           $ok = $false
           for ($i = 0; $i -lt 90; $i++) { Start-Sleep -Seconds 1; if ($p.HasExited) { Write-Host "trackit.exe EXITED early, exit code $($p.ExitCode) after $i s"; break }; try { $r = Invoke-RestMethod "http://127.0.0.1:$Port/json/version" -TimeoutSec 2; $ok = $true; break } catch {} }
-          if (-not $ok) { Write-Host "WebView2 debugging port did not open (process exited: $($p.HasExited))"; exit 2 }
+          if (-not $ok) {
+            Write-Host "WebView2 debugging port did not open (process exited: $($p.HasExited))"
+            Write-Host "--- trackit / webview2 processes"; Get-Process | Where-Object { $_.ProcessName -like 'trackit*' -or $_.ProcessName -like 'msedgewebview2' } | ForEach-Object { "{0} pid={1} title='{2}' responding={3}" -f $_.ProcessName, $_.Id, $_.MainWindowTitle, $_.Responding }
+            Write-Host "--- webview2 command lines (is --remote-debugging-port present?)"; Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 3 | ForEach-Object { $_.CommandLine.Substring(0, [Math]::Min(700, $_.CommandLine.Length)) }
+            Write-Host "--- listening sockets"; netstat -ano | Select-String 'LISTENING' | Select-String '9222|127.0.0.1' | Select-Object -First 20
+            Write-Host "--- env seen by trackit"; (Get-CimInstance Win32_Process -Filter "Name='trackit.exe'" | Select-Object -First 1 | ForEach-Object { "trackit.exe pid=$($_.ProcessId) cmd=$($_.CommandLine)" })
+            exit 2 }
           Start-Sleep -Seconds 4
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
