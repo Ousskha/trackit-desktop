@@ -81,7 +81,14 @@ jobs:
         run: |
           @'
           param([string]$Exe, [string]$Port, [string]$Shot)
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port --remote-allow-origins=*"
+          # The env var alone is NOT applied (observed: Tauri sets its own additional browser args). The documented WebView2 policy
+          # (HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments, value name = exe name) is applied on top.
+          $args2 = "--remote-debugging-port=$Port --remote-allow-origins=*"
+          $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $k -Force | Out-Null
+          New-ItemProperty -Path $k -Name 'trackit.exe' -Value $args2 -PropertyType String -Force | Out-Null
+          New-ItemProperty -Path $k -Name '*' -Value $args2 -PropertyType String -Force | Out-Null
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $args2
           $p = Start-Process $Exe -PassThru
           $ok = $false
           for ($i = 0; $i -lt 90; $i++) { Start-Sleep -Seconds 1; if ($p.HasExited) { Write-Host "trackit.exe EXITED early, exit code $($p.ExitCode) after $i s"; break }; try { $r = Invoke-RestMethod "http://127.0.0.1:$Port/json/version" -TimeoutSec 2; $ok = $true; break } catch {} }
