@@ -27,7 +27,7 @@ const putRows = (page, map, clear = true) => page.evaluate(async ({ map, clear }
 
 const patchSettings = (page, patch) => page.evaluate(async (patch) => { const db = await new Promise((res, rej) => { const r = indexedDB.open("DistribDB"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); await new Promise((res, rej) => { const tx = db.transaction("settings", "readwrite"); const st = tx.objectStore("settings"); st.openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { c.update({ ...c.value, ...patch }); c.continue(); } }; tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); db.close(); }, patch);
 async function connect() {
-  if (!TAURI) { const ctx = await chromium.launchPersistentContext(path.join(OUT, "profile"), { channel: process.env.PW_CHANNEL || undefined, viewport: { width: 1400, height: 1000 }, acceptDownloads: true }); const page = ctx.pages()[0] || await ctx.newPage(); await page.goto(BASE + "/"); return { b: ctx, page, ctx }; }
+  if (!TAURI) { const ctx = await chromium.launchPersistentContext(path.join(OUT, "profile"), { channel: process.env.PW_CHANNEL || undefined, viewport: { width: +(process.env.VW || 1400), height: +(process.env.VH || 1000) }, acceptDownloads: true }); const page = ctx.pages()[0] || await ctx.newPage(); await page.goto(BASE + "/"); return { b: ctx, page, ctx }; }
   const b = await chromium.connectOverCDP(CDP); const ctx = b.contexts()[0]; let page = ctx.pages()[0];
   for (let i = 0; i < 60 && !page; i++) { await sleep(500); page = ctx.pages()[0]; }
   if (!page) throw new Error("no WebView2 page found over CDP");
@@ -49,7 +49,7 @@ async function saveVia(page, trigger, name) {
 const pdfInfo = (file) => { const raw = fs.readFileSync(file).toString("latin1"); return { head: raw.startsWith("%PDF"), pages: (raw.match(/\/Type\s*\/Page[^s]/g) || []).length, kb: Math.round(fs.statSync(file).size / 1024), images: (raw.match(/\/Subtype\s*\/Image/g) || []).length }; };
 const png = (page, name) => page.screenshot({ path: path.join(OUT, name) }).catch(() => {});
 const bodyLen = (page) => page.evaluate(() => (document.body?.innerText || "").trim().length);
-const errsOf = (page) => { const e = []; page.on("pageerror", (x) => e.push(x.message)); return e; };
+const errsOf = (page) => { const e = []; page.on("pageerror", (x) => { e.push(String(x.message).slice(0, 160) + " @ " + page.url() + " :: " + String(x.stack || "").split("\n").slice(1, 3).join(" | ").slice(0, 200)); }); return e; };
 const mkPhoto = (page, specs) => page.evaluate((specs) => specs.map(([a, c, w, h]) => { const k = document.createElement("canvas"); k.width = w; k.height = h; const x = k.getContext("2d"); const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, a); g.addColorStop(1, c); x.fillStyle = g; x.fillRect(0, 0, w, h); return k.toDataURL("image/jpeg", 0.85); }), specs);
 
 async function phase1() {
@@ -119,13 +119,14 @@ async function phase1() {
   await page.goto(ORIGIN + "/sales"); await sleep(2000);
   await page.getByText("Widget").first().click(); await page.getByText("Widget").first().click(); await sleep(300);
   await page.getByTestId("sale-discount").fill("5"); await page.getByTestId("sale-note").fill("hello note"); await sleep(200);
+  const cartBefore = (await page.locator("aside").last().innerText()).replace(/\s+/g, " ").slice(0, 400); console.log("CART before completing: " + cartBefore);
   await page.getByRole("button", { name: "On credit" }).click(); await page.getByRole("button", { name: "Complete sale" }).click(); await page.getByRole("button", { name: "No document" }).dblclick().catch(() => {}); await sleep(900);
   ok((await dump(page, "sales")).length === 0, "credit sale without a customer is refused (0 sales)");
   await page.locator("aside").last().getByText("Walk-in customer").first().click(); await page.locator("[role=option]", { hasText: "Cust One" }).click();
   await page.getByRole("button", { name: "Part paid" }).click(); await page.locator("aside").last().locator('input[type="number"]').last().fill("5");
   await page.getByRole("button", { name: "Complete sale" }).click(); await page.getByRole("button", { name: "No document" }).dblclick().catch(() => {}); await sleep(1500);
   const sales = await dump(page, "sales"); const s = sales[0] || {};
-  ok(sales.length === 1 && s.total === 15 && s.subtotal === 20 && s.discount === 5 && s.paid === 5 && s.remaining === 10 && s.customerName === "Cust One", "sale stored once: subtotal 20, discount 5, total 15, paid 5, remaining 10", JSON.stringify({ t: s.total, p: s.paid, r: s.remaining }));
+  ok(sales.length === 1 && s.total === 15 && s.subtotal === 20 && s.discount === 5 && s.paid === 5 && s.remaining === 10 && s.customerName === "Cust One", "sale stored once: subtotal 20, discount 5, total 15, paid 5, remaining 10", JSON.stringify({ sub: s.subtotal, disc: s.discount, t: s.total, p: s.paid, r: s.remaining, items: (s.items || []).map((i) => [i.productName, i.quantity, i.unitSellPrice, i.lineTotal, i.priceType]) }));
   ok((await dump(page, "products")).find((p) => p.name === "Widget").stock === 18, "stock deducted by the sale (20 -> 18)");
   await png(page, "04-after-sale.png");
   // ---------- purchase with partial payment ----------
@@ -192,7 +193,9 @@ async function phase1() {
   const mvBtn = page.locator("[data-testid=cat-preview] .kt-card .kt-mv").first();
   if (await mvBtn.count() && namesBefore.length >= 2) {
     await mvBtn.click(); await sleep(300); const banner = await page.getByTestId("cat-pick-banner").count();
-    const last = page.locator("[data-testid=cat-preview] .kt-card").last(); const bb = await last.boundingBox(); await page.mouse.click(bb.x + bb.width - 8, bb.y + bb.height / 2); await sleep(800);
+    const last = page.locator("[data-testid=cat-preview] .kt-card").last(); await last.scrollIntoViewIfNeeded(); await sleep(300); const bb = await last.boundingBox(); const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, picked: document.querySelectorAll(".kt-picked").length }));
+    console.log("TAP-MOVE debug: banner=" + banner + " picked=" + vp.picked + " viewport=" + vp.w + "x" + vp.h + " lastCard=" + JSON.stringify(bb));
+    await page.mouse.click(bb.x + bb.width - 8, bb.y + bb.height / 2); await sleep(800);
     const namesAfter = await page.$$eval("[data-testid=cat-preview] .kt-card .kt-name", (e) => e.map((x) => x.textContent));
     ok(banner === 1 && JSON.stringify(namesAfter) !== JSON.stringify(namesBefore) && namesAfter.length === namesBefore.length, "tap-to-move: pick a product, tap a destination, order changes and nothing is lost", namesBefore.join(",") + " -> " + namesAfter.join(","));
   } else notTested("catalogue tap-to-move", "handle not found");
