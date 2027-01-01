@@ -1,0 +1,158 @@
+# Trackit - INSTALLED Windows Client validation (real installer, real WebView2, real native dialogs).
+#
+# This is the only workflow that tests the INSTALLED Tauri application. It installs a Client installer produced by the
+# "windows-installers" workflow (give its run id), launches the installed trackit.exe, drives the real WebView2 window over
+# the WebView2 remote-debugging port, and closes/reopens the app to prove persistence. Native "Save as" dialogs are
+# driven with Windows SendKeys.
+#
+# It never touches Trackit Master, license generation, signing keys or the database schema. The test client is the
+# UNLICENSED-TEST build (license check disabled); the RELEASE client can only be smoke-tested up to its activation screen
+# (activating it needs a license issued by Master, which this workflow does not create).
+name: windows-installed-app
+on:
+  workflow_dispatch:
+    inputs:
+      installers_run_id:
+        description: "Run id of the windows-installers run that produced the installers"
+        required: true
+      client_kind:
+        description: "Which Client installer to install"
+        type: choice
+        default: test
+        options: [test, release]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  installed-client:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      OUT: C:\tk-out
+      CDP_PORT: "9222"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Download the installers (artifact of the given windows-installers run)
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download ${{ inputs.installers_run_id }} --repo ${{ github.repository }} -n trackit-windows-installers -D installers
+          gh run view ${{ inputs.installers_run_id }} --repo ${{ github.repository }} --json headSha,createdAt,url -q '"installers built from commit \(.headSha) at \(.createdAt) \(.url)"'
+          Get-ChildItem installers | Format-Table Name, Length
+          Get-Content installers/SHA256SUMS.txt
+          Push-Location installers; Get-ChildItem *.exe,*.msi | ForEach-Object { $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); if (-not (Select-String -Path SHA256SUMS.txt -Pattern $h -Quiet)) { throw "checksum mismatch for $($_.Name)" } }; Pop-Location
+          "checksums verified"
+      - name: Environment report
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:OUT | Out-Null
+          $os = Get-CimInstance Win32_OperatingSystem
+          $wv = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
+          $info = @("OS: $($os.Caption) $($os.Version) build $($os.BuildNumber) $($os.OSArchitecture)", "WebView2 runtime: $wv", "Runner image: $env:ImageOS / $env:ImageVersion", "Interactive session: $([Environment]::UserInteractive)", "Clean profile: fresh GitHub-hosted runner VM (no previous Trackit data)")
+          $info | Tee-Object -FilePath "$env:OUT\environment.txt"
+      - name: Install the Client (silent NSIS installer)
+        shell: pwsh
+        run: |
+          $kind = '${{ inputs.client_kind }}'
+          $pat = if ($kind -eq 'release') { 'CLIENT-RELEASE-*setup.exe' } else { 'CLIENT-TEST-UNLICENSED-*setup.exe' }
+          $inst = Get-ChildItem installers -Filter $pat | Select-Object -First 1
+          if (-not $inst) { throw "no $kind Client NSIS installer in the artifact ($pat)" }
+          "installer: $($inst.Name)  $($inst.Length) bytes  sha256=$((Get-FileHash $inst.FullName -Algorithm SHA256).Hash.ToLower())" | Tee-Object -FilePath "$env:OUT\installer.txt"
+          $p = Start-Process $inst.FullName -ArgumentList '/S' -Wait -PassThru
+          "installer exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "installer failed" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Recurse -Filter trackit.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'target|node_modules' } | Select-Object -First 1
+          if (-not $exe) { $exe = Get-ChildItem "$env:LOCALAPPDATA","$env:ProgramFiles" -Recurse -Filter 'Trackit*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'uninst' } | Select-Object -First 1 }
+          if (-not $exe) { throw "installed executable not found" }
+          "installed at: $($exe.FullName) ($($exe.Length) bytes)" | Tee-Object -FilePath "$env:OUT\installed-path.txt" -Append
+          "TRACKIT_EXE=$($exe.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Get-Item $exe.FullName | Select-Object -ExpandProperty VersionInfo | Format-List ProductName, FileVersion, ProductVersion | Out-String | Tee-Object -FilePath "$env:OUT\installed-path.txt" -Append
+          Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall" | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like 'Trackit*' } | Select-Object DisplayName, DisplayVersion, Publisher, InstallLocation | Format-List | Out-String | Tee-Object -FilePath "$env:OUT\installed-path.txt" -Append
+      - name: Verify the installed binary has no owner code or key material
+        shell: bash
+        run: node scripts/verify-separation.mjs "$TRACKIT_EXE"
+      - name: Helper - launch and screenshot functions
+        shell: pwsh
+        run: |
+          @'
+          param([string]$Exe, [string]$Port, [string]$Shot)
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port --remote-allow-origins=*"
+          $p = Start-Process $Exe -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) { Start-Sleep -Seconds 1; try { $r = Invoke-RestMethod "http://127.0.0.1:$Port/json/version" -TimeoutSec 2; $ok = $true; break } catch {} }
+          if (-not $ok) { Write-Host "WebView2 debugging port did not open"; exit 2 }
+          Start-Sleep -Seconds 4
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($Shot)
+          "launched pid $($p.Id); browser: $($r.Browser)"
+          '@ | Set-Content launch.ps1
+      - name: Launch the installed app (first run)
+        shell: pwsh
+        run: |
+          ./launch.ps1 -Exe $env:TRACKIT_EXE -Port $env:CDP_PORT -Shot "$env:OUT\00-desktop-after-launch.png"
+          Get-Process | Where-Object { $_.ProcessName -like 'trackit*' -or $_.ProcessName -like 'msedgewebview2' } | Select-Object ProcessName, Id | Format-Table
+      - name: RELEASE client - smoke test up to the activation screen
+        if: ${{ inputs.client_kind == 'release' }}
+        shell: bash
+        env: { CDP_URL: "http://127.0.0.1:9222", TRACKIT_EXPECT: release, PHASE: "1" }
+        run: node e2e/installed-app.e2e.cjs
+      - name: Phase 1 - functional run inside the INSTALLED app
+        if: ${{ inputs.client_kind == 'test' }}
+        shell: bash
+        env: { CDP_URL: "http://127.0.0.1:9222", TRACKIT_EXPECT: test, PHASE: "1" }
+        run: node e2e/installed-app.e2e.cjs
+      - name: Close the app
+        if: ${{ always() && inputs.client_kind == 'test' }}
+        shell: pwsh
+        run: |
+          Get-Process | Where-Object { $_.ProcessName -like 'trackit*' -or $_.ProcessName -like 'msedgewebview2' } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          Get-Process | Where-Object { $_.ProcessName -like 'trackit*' } | Measure-Object | ForEach-Object { "trackit processes left: $($_.Count)" }
+      - name: Reopen the app (same profile) and Phase 2 - persistence
+        if: ${{ always() && inputs.client_kind == 'test' }}
+        shell: pwsh
+        env: { CDP_URL: "http://127.0.0.1:9222", TRACKIT_EXPECT: test, PHASE: "2" }
+        run: |
+          ./launch.ps1 -Exe $env:TRACKIT_EXE -Port $env:CDP_PORT -Shot "$env:OUT\08-desktop-after-reopen.png"
+          node e2e/installed-app.e2e.cjs
+      - name: Open the exported PDFs in a real Windows PDF viewer (Microsoft Edge viewer) and screenshot them
+        if: ${{ always() && inputs.client_kind == 'test' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Get-Process | Where-Object { $_.ProcessName -like 'trackit*' -or $_.ProcessName -like 'msedgewebview2' } | Stop-Process -Force -ErrorAction SilentlyContinue
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          foreach ($f in @('catalogue.pdf','product-report.pdf') + (Get-ChildItem $env:OUT -Filter 'report-*-Debts.pdf','report-*-Profit.pdf','report-*-Stock_valuation.pdf' | ForEach-Object Name)) {
+            $path = Join-Path $env:OUT $f; if (-not (Test-Path $path)) { continue }
+            $png = Join-Path $env:OUT ("viewer-" + [IO.Path]::GetFileNameWithoutExtension($f) + ".png")
+            Start-Process $edge -ArgumentList "--headless=new","--disable-gpu","--hide-scrollbars","--window-size=1000,1400","--virtual-time-budget=8000","--screenshot=$png","file:///$($path -replace '\\','/')" -Wait
+            "$f -> $(if (Test-Path $png) { (Get-Item $png).Length } else { 'no screenshot' }) bytes"
+          }
+      - name: Summary
+        if: always()
+        shell: pwsh
+        run: |
+          $md = @("## Installed Windows Client validation", "", "Installer run: ${{ inputs.installers_run_id }} - kind: ${{ inputs.client_kind }}", "", '```', (Get-Content "$env:OUT\environment.txt" -ErrorAction SilentlyContinue), (Get-Content "$env:OUT\installer.txt" -ErrorAction SilentlyContinue), '```', "")
+          foreach ($f in Get-ChildItem $env:OUT -Filter 'results-phase*.json') {
+            $j = Get-Content $f.FullName | ConvertFrom-Json
+            $md += "### Phase $($j.phase) ($($j.env)): $($j.pass) pass / $($j.fail) fail / $($j.notTested) not tested"; $md += ""
+            foreach ($r in $j.results) { $md += "- **$($r.status)** $($r.name) $(if ($r.extra) { '- ' + $r.extra })" }
+            $md += ""
+          }
+          $md | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-app-evidence
+          path: |
+            C:\tk-out\*.png
+            C:\tk-out\*.pdf
+            C:\tk-out\*.json
+            C:\tk-out\*.txt
+          retention-days: 14
