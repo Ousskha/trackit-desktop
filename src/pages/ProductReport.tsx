@@ -48,7 +48,7 @@ export default function ProductReport() {
 
   const lowLimit = (p: { minStock?: number }) => lowStockLimit(p, settings);
   const sections = useMemo(() => buildReportSections(products, cfg, lowLimit, locale), [products, cfg, settings, locale]);
-  const style = useMemo(() => resolveStyle({ ...reportStyle(cfg), title: cfg.style.title }), [cfg]);
+  const style = useMemo(() => resolveStyle({ ...reportStyle(cfg), title: (cfg.style.title || "").trim() || x.title }), [cfg, x.title]);
   const geo = useMemo(() => geometry(style), [style]);
   const total = sections.reduce((n, s) => n + s.items.length, 0);
   const meta: CatalogueMeta = useMemo(() => ({

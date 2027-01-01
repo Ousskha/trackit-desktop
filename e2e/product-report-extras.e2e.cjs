@@ -112,6 +112,8 @@ print(round(a.height/b.height,3), round(sum(ImageStat.Stat(ImageChops.difference
     ok(Math.abs(parseFloat(out[0]) - 1) < 0.02, `PDF page 1 and preview have the same proportions (ratio ${out[0]})`);
     ok(parseFloat(out[1]) < 14, `PDF page 1 matches preview pixels (mean diff ${out[1]}/255)`);
   } else console.log("SKIP pixel fidelity (pdftoppm or PIL not available on this machine)");
+  const hdr = await page.locator(P + " .kt-run span").first().innerText();
+  ok(/Rapport produits/.test(hdr) && !/Catalogue/i.test(hdr), "running header says 'Rapport produits', not 'Catalogue': " + hdr);
   ok(errs.length === 0, "no page errors " + errs.slice(0, 2));
   const after = await page.evaluate(async () => JSON.stringify((await (await import("/src/lib/db.ts")).db.products.toArray()).map((p) => ({ ...p, image: p.image && p.image.length }))));
   ok(after === before, "product data untouched by the report");

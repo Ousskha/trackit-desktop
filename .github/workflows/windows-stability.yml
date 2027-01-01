@@ -134,6 +134,14 @@ jobs:
         if: always()
         shell: bash
         run: node e2e/catalogue-cover.e2e.cjs
+      - name: All business reports export to a single-page PDF when short
+        if: always()
+        shell: bash
+        run: node e2e/business-reports-pdf.e2e.cjs
+      - name: Backup and restore with several catalogues
+        if: always()
+        shell: bash
+        run: node e2e/backup-multi-catalogue.e2e.cjs
       - name: Backup and restore round trip (clean context)
         if: always()
         shell: bash

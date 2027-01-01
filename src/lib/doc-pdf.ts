@@ -213,7 +213,12 @@ export async function renderDocumentPdfBlob(
       const cssToCanvas = canvas.width / Math.max(1, body.scrollWidth);
       // The document's real height in canvas pixels — never the canvas buffer,
       // which can be taller than the rendered page and would add a blank page.
-      const contentHeight = Math.min(canvas.height, Math.round(heightPx * (canvas.width / widthPx)));
+      // `body` carries a one-page min-height, so its scrollHeight alone makes every short report spill onto a
+      // second (blank) page: use the bottom of the real content (+ body bottom padding) when that is smaller.
+      const bodyStyle = doc.defaultView?.getComputedStyle(body);
+      const realBottom = Array.from(body.children).reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom - bodyRect.top), 0) + (parseFloat(bodyStyle?.paddingBottom || "0") || 0);
+      const realPx = realBottom > 0 ? Math.min(heightPx, Math.ceil(realBottom)) : heightPx;
+      const contentHeight = Math.min(canvas.height, Math.round(realPx * (canvas.width / widthPx)));
       const rowBottoms = Array.from(doc.querySelectorAll("tbody tr"))
         .map((row) => Math.round((row.getBoundingClientRect().bottom - bodyRect.top) * cssToCanvas))
         .filter((bottom) => bottom > 0 && bottom < contentHeight);
