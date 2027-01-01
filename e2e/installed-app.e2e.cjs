@@ -35,15 +35,18 @@ async function connect() {
 }
 // Saves whatever `trigger` exports: browser download (dev check) or the REAL native Save-as dialog driven with SendKeys.
 async function saveVia(page, trigger, name) {
+  for (let attempt = 1; ; attempt++) { try { return await saveOnce(page, trigger, name); } catch (e) { if (attempt >= 2 || !TAURI) throw e; console.log("retrying native save for " + name + ": " + e.message); await page.keyboard.press("Escape").catch(() => {}); await sleep(1500); } }
+}
+async function saveOnce(page, trigger, name) {
   const target = path.join(OUT, name);
   try { fs.rmSync(target, { force: true }); } catch {}
   if (!TAURI) { const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), trigger()]); await dl.saveAs(target); return target; }
   const esc = target.replace(/'/g, "''").replace(/[+^%~(){}\[\]]/g, "{$&}");
-  // wait (up to 120 s) until the native Save-as dialog (window class #32770) really exists, then type the path and press Enter
-  const ps = `Add-Type -AssemblyName System.Windows.Forms; Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr FindWindow(string c, string t);' -Name W -Namespace N; $h = [System.IntPtr]::Zero; for ($i = 0; $i -lt 240 -and $h -eq [System.IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $h = [N.W]::FindWindow('#32770', $null) }; Start-Sleep -Milliseconds 1500; [System.Windows.Forms.SendKeys]::SendWait('${esc}'); Start-Sleep -Milliseconds 700; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')`;
+  // The dialog appears after the PDF has been rendered (1-15 s). Type the path after a fixed delay; the caller retries once.
+  const ps = `Add-Type -AssemblyName System.Windows.Forms; Start-Sleep -Seconds ${process.env.SAVE_DELAY || 7}; [System.Windows.Forms.SendKeys]::SendWait('${esc}'); Start-Sleep -Milliseconds 700; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')`;
   const helper = cp.spawn("powershell", ["-NoProfile", "-Command", ps], { stdio: "ignore" });
   await trigger().catch(() => {});
-  for (let i = 0; i < 260 && !fs.existsSync(target); i++) await sleep(500);
+  for (let i = 0; i < 70 && !fs.existsSync(target); i++) await sleep(500);
   helper.kill();
   if (!fs.existsSync(target)) throw new Error("native save dialog did not produce " + name);
   return target;
