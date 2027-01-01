@@ -84,8 +84,8 @@ jobs:
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port --remote-allow-origins=*"
           $p = Start-Process $Exe -PassThru
           $ok = $false
-          for ($i = 0; $i -lt 90; $i++) { Start-Sleep -Seconds 1; try { $r = Invoke-RestMethod "http://127.0.0.1:$Port/json/version" -TimeoutSec 2; $ok = $true; break } catch {} }
-          if (-not $ok) { Write-Host "WebView2 debugging port did not open"; exit 2 }
+          for ($i = 0; $i -lt 90; $i++) { Start-Sleep -Seconds 1; if ($p.HasExited) { Write-Host "trackit.exe EXITED early, exit code $($p.ExitCode) after $i s"; break }; try { $r = Invoke-RestMethod "http://127.0.0.1:$Port/json/version" -TimeoutSec 2; $ok = $true; break } catch {} }
+          if (-not $ok) { Write-Host "WebView2 debugging port did not open (process exited: $($p.HasExited))"; exit 2 }
           Start-Sleep -Seconds 4
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -107,6 +107,23 @@ jobs:
         shell: bash
         env: { CDP_URL: "http://127.0.0.1:9222", TRACKIT_EXPECT: test, PHASE: "1" }
         run: node e2e/installed-app.e2e.cjs
+      - name: Diagnostics when the app could not be driven (crash events, plain launch without debug args)
+        if: ${{ failure() && inputs.client_kind == 'test' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Get-Process | Where-Object { $_.ProcessName -like 'trackit*' -or $_.ProcessName -like 'msedgewebview2' } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
+          $p = Start-Process $env:TRACKIT_EXE -PassThru
+          Start-Sleep -Seconds 20
+          "PLAIN LAUNCH (no debug arguments): exited=$($p.HasExited) exitcode=$(if ($p.HasExited) { $p.ExitCode })" | Tee-Object -FilePath "$env:OUT\plain-launch.txt"
+          Get-Process | Where-Object { $_.ProcessName -like 'trackit*' } | Select-Object ProcessName, Id, MainWindowTitle, Responding | Format-Table | Out-String | Tee-Object -FilePath "$env:OUT\plain-launch.txt" -Append
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save("$env:OUT\diag-desktop.png")
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-20) } -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|\.NET|Trackit|trackit' -or $_.Message -match 'trackit' } | Select-Object -First 15 TimeCreated, ProviderName, Message | Format-List | Out-String | Tee-Object -FilePath "$env:OUT\crash-events.txt"
+          Get-ChildItem "$env:LOCALAPPDATA\com.trackit.client" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 30 FullName | Out-String | Tee-Object -FilePath "$env:OUTppdata-listing.txt"
       - name: Close the app
         if: ${{ always() && inputs.client_kind == 'test' }}
         shell: pwsh
