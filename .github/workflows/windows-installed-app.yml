@@ -123,7 +123,7 @@ jobs:
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save("$env:OUT\diag-desktop.png")
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-20) } -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|\.NET|Trackit|trackit' -or $_.Message -match 'trackit' } | Select-Object -First 15 TimeCreated, ProviderName, Message | Format-List | Out-String | Tee-Object -FilePath "$env:OUT\crash-events.txt"
-          Get-ChildItem "$env:LOCALAPPDATA\com.trackit.client" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 30 FullName | Out-String | Tee-Object -FilePath "$env:OUTppdata-listing.txt"
+          Get-ChildItem "$env:LOCALAPPDATA\com.trackit.client" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 30 FullName | Out-String | Tee-Object -FilePath "$env:OUT\appdata-listing.txt"
       - name: Close the app
         if: ${{ always() && inputs.client_kind == 'test' }}
         shell: pwsh
